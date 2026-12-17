@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { createDetachedSession } from './helpers/session.ts'
 import { DEFAULT_POLICY } from '../src/core/policy.ts'
 import { openStores } from '../src/index.ts'
 import { runManagementPass } from '../src/dsh/management-pass.ts'
@@ -28,7 +28,7 @@ describe('wrapup baseline visibility', () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'mc-wrapup-baseline-'))
     const stores = openStores(dataDir)
     try {
-      const session = Session.create(SessionId('s1'))
+      const session = createDetachedSession('s1')
       const seqs = Array.from({ length: 4 }, (_, index) => session.append('user/message', {
         id: `baseline-${String(index)}`,
         role: 'user',

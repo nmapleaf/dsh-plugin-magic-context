@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import type { Session } from '@deepseek-ai/dsh-session'
 import { ToolCallId, createAssistantMessage, createToolResultMessage } from '@deepseek-ai/dsh-llm'
 import { openStores } from '../src/index.ts'
 import type { AdapterStores } from '../src/core/stores.ts'
@@ -22,6 +22,7 @@ import {
   writeWrapupMarker,
 } from '../src/dsh/wrapup-command.ts'
 import { scriptLlm } from './helpers/llm-fake.ts'
+import { createDetachedSession } from './helpers/session.ts'
 
 const NOW = 1_700_000_000_000
 
@@ -45,7 +46,7 @@ function draft() {
 
 function context(): { dataDir: string; stores: AdapterStores; session: Session } {
   const dataDir = mkdtempSync(join(tmpdir(), 'mc-wrapup-pre-'))
-  return { dataDir, stores: openStores(dataDir), session: Session.create(SessionId('s1')) }
+  return { dataDir, stores: openStores(dataDir), session: createDetachedSession('s1') }
 }
 
 function dispose(context: { dataDir: string; stores: AdapterStores }): void {

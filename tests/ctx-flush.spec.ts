@@ -10,9 +10,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { Session, SessionId, type SessionSeq } from '@deepseek-ai/dsh-session'
+import type { Session, SessionSeq } from '@deepseek-ai/dsh-session'
 import { ToolCallId, createToolResultMessage } from '@deepseek-ai/dsh-llm'
 import { openStores } from '../src/index.ts'
+import { createDetachedSession } from './helpers/session.ts'
 import type { AdapterStores } from '../src/core/stores.ts'
 import { tagPrefix } from '../src/core/tagger.ts'
 import { estimateTokens } from '../src/core/compartments.ts'
@@ -33,7 +34,7 @@ interface TestContext {
 
 function context(sessionId = 's1'): TestContext {
   const dataDir = mkdtempSync(join(tmpdir(), 'mc-flush-'))
-  return { dataDir, stores: openStores(dataDir), session: Session.create(SessionId(sessionId)) }
+  return { dataDir, stores: openStores(dataDir), session: createDetachedSession(sessionId) }
 }
 
 function dispose(context: TestContext): void {

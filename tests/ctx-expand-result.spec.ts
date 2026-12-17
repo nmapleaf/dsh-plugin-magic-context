@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { Session, SessionId, type SessionSeq } from '@deepseek-ai/dsh-session'
+import type { Session, SessionSeq } from '@deepseek-ai/dsh-session'
 import {
   ToolCallId,
   createAssistantMessage,
@@ -28,6 +28,7 @@ import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { estimateTokens } from '../src/core/compartments.ts'
 import type { AdapterStores } from '../src/core/stores.ts'
 import { openStores } from '../src/index.ts'
+import { createDetachedSession } from './helpers/session.ts'
 import { tagPrefix } from '../src/core/tagger.ts'
 import {
   dropPlaceholderContent,
@@ -65,7 +66,7 @@ interface TestContext {
 
 function context(sessionId: string): TestContext {
   const dataDir = mkdtempSync(join(tmpdir(), 'mc-expand-'))
-  return { dataDir, stores: openStores(dataDir), session: Session.create(SessionId(sessionId)) }
+  return { dataDir, stores: openStores(dataDir), session: createDetachedSession(sessionId) }
 }
 
 function dispose(context: TestContext): void {
@@ -552,7 +553,7 @@ describe('message locator', () => {
       const unknown = await expand(unknownCtx.stores, unknownCtx.session, { message: '999' })
       expectMessageFailure(unknown, 'no such message')
 
-      const other = Session.create(SessionId('mc-expand-message-other'))
+      const other = createDetachedSession('mc-expand-message-other')
       other.append('user/message', {
         id: 'mc-other',
         role: 'user',
@@ -1344,7 +1345,7 @@ describe('range locator', () => {
 describe('a unit-level restart reads the same original', () => {
   it('resolves a landed tag after the adapter reopens at the same data directory', async () => {
     const dataDir = mkdtempSync(join(tmpdir(), 'mc-expand-restart-'))
-    const session = Session.create(SessionId('mc-expand-restart'))
+    const session = createDetachedSession('mc-expand-restart')
     try {
       const first = openStores(dataDir)
       let originalSeq: SessionSeq
@@ -1369,7 +1370,7 @@ describe('a unit-level restart reads the same original', () => {
 
       // A new adapter instance over the same data directory, reading a log
       // replayed from the first session's events — not the live in-memory one.
-      const replayed = Session.create(session.id, session.snapshotEvents())
+      const replayed = createDetachedSession(session.id, session.snapshotEvents())
       const second = openStores(dataDir)
       try {
         const expanded = await expand(second, replayed, { tag: '1' })
