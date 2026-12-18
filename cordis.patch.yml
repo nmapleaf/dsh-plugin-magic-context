@@ -16,6 +16,6 @@
 #     disabled: true
 - insert:
     - id: magic-context-dsh
-      name: '@elvisw/dsh-magic-context'
+      name: '@nmapleaf/dsh-magic-context'
       config:
         registerCompactionEngine: false

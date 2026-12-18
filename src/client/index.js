@@ -43,7 +43,7 @@ window.__ModuleLoader__.load({
    * all by the package name — not by the Loader row id (`magic-context-dsh`),
    * which is only the settings namespace.
    */
-  id: '@elvisw/dsh-magic-context',
+  id: '@nmapleaf/dsh-magic-context',
   factory: (require) => {
     const React = require('react')
     const { useEffect, useRef, useState } = React
@@ -62,7 +62,7 @@ window.__ModuleLoader__.load({
     /** Loader row id of the Host half; also the settings namespace. */
     const CFG_NS = 'magic-context-dsh'
     /** Package name; the module id and the single `settings.section` entry. */
-    const PKG_NAME = '@elvisw/dsh-magic-context'
+    const PKG_NAME = '@nmapleaf/dsh-magic-context'
     const SETTINGS_SEAT = 'settings.section'
     /** Host telemetry routes (loopback only, no auth — telemetry only). */
     const SUMMARY_URL = '/mc-telemetry/summary'

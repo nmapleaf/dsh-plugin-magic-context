@@ -17,8 +17,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const TARGET_ID = 'magic-context-dsh'
-export const NEW_NAME = '@elvisw/dsh-magic-context'
+export const NEW_NAME = '@nmapleaf/dsh-magic-context'
 export const OLD_NAMES = [
+  '@elvisw/dsh-magic-context',
   '@elvisw/dsh-plugin-magic-context',
   'dsh-plugin-magic-context',
 ]

@@ -1,11 +1,11 @@
 # Magic Context for DeepSeek Harness — elvisw fork
 
-[![CI](https://github.com/elvisw/dsh-plugin-magic-context/actions/workflows/ci.yml/badge.svg)](https://github.com/elvisw/dsh-plugin-magic-context/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@elvisw/dsh-magic-context)](https://www.npmjs.com/package/@elvisw/dsh-magic-context)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/LICENSE)
-[![Node](https://img.shields.io/badge/node-%3E%3D22.19-brightgreen.svg)](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/package.json)
+[![CI](https://github.com/nmapleaf/dsh-plugin-magic-context/actions/workflows/ci.yml/badge.svg)](https://github.com/nmapleaf/dsh-plugin-magic-context/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/nmapleaf/dsh-plugin-magic-context)](https://github.com/nmapleaf/dsh-plugin-magic-context/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D22.19-brightgreen.svg)](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/package.json)
 
-> [English](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/README.md) | **简体中文**
+> [English](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/README.md) | **简体中文**
 
 这是 [Magic Context](https://github.com/cortexkit/magic-context/) 在 DeepSeek Harness 上的移植。
 
@@ -15,22 +15,29 @@
 ## 安装
 
 需要 Node ≥ 22.19。`engines.dsh` 接受 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
-`0.2.1-rc.1`、`0.2.2-rc.1` 和 `0.2.2-rc.5`。其中 `0.2.2-rc.5` 只在 Windows 的 `web` profile 上验证过。
+`^0.3.0-rc.2`。
 设置页和遥测徽标需要 Web 或桌面界面；dsh-go 用户见 [Android](#android)。
 
 ```bash
-dsh plugin --profile web add @elvisw/dsh-magic-context
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.16/nmapleaf-dsh-magic-context-0.18.16.tgz
 ```
 
 桌面应用用自带的 CLI，并指定 `--profile desktop`。使用自定义 profile 时换成对应的名字。
 包内已有构建产物；安装后重启 profile，开了热重载（HMR）则不用重启。
 
-包名里的 `@elvisw/` 不能省。npm 上无 scope 的 `dsh-magic-context` 是另一套实现。
+包由本仓库的 [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases) 以
+`nmapleaf-dsh-magic-context-<version>.tgz` 分发；安装其他版本时，把上面 URL 中的两处 `0.18.16`
+都换成对应版本号。
 
-**从旧包迁移？** 如果同一 profile 装了本 fork 的旧包 `@elvisw/dsh-plugin-magic-context`（0.12.x）
-或上游移植版 `dsh-plugin-magic-context`，先卸载再安装。它们共用加载 ID `magic-context-dsh`，
-同时安装可能导致设置页消失。[迁移指南](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/independent-package-release.md#用户迁移)
-列出了两种卸载命令。从 0.12.x 升级时，安装后先按指南修改 profile 补丁里的包名，再打开设置页。
+**从旧包迁移？** 如果同一 profile 装了 `@elvisw/dsh-magic-context`、
+`@elvisw/dsh-plugin-magic-context` 或上游移植版 `dsh-plugin-magic-context`，先卸载再安装。
+它们共用加载 ID `magic-context-dsh`，同时安装可能导致设置页消失。如果安装后 profile 补丁里的
+`magic-context-dsh` 行还写着旧包名，打开设置页前执行包内迁移脚本：
+
+```bash
+node "<profile>/node_modules/@nmapleaf/dsh-magic-context/tools/migrate-profile-package-name.mjs" --patch "<profile>/cordis.patch.yml"
+```
+
 改名不会移动已有记忆、日志或数据目录。
 
 ## 装完会看到什么
@@ -46,8 +53,8 @@ dsh plugin --profile web add @elvisw/dsh-magic-context
 大小时只按条数保留。回收时先处理其他工具，再处理 `edit` / `write` / `apply_patch` / `grep` / `glob`，
 最后才是 `read` / `todowrite` / `task`；同组先回收旧结果。如果提供商拒绝过长的请求，插件可先发布
 已就绪的摘要，再按相同顺序回收；只有改动了请求内容才会重试一次。什么情况下跳过强制回收，见
-[配置参考](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/configuration.md)；模型收到的回收提醒见
-[PARITY.md](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/PARITY.md#a-aligned-effective-behavior)。
+[配置参考](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/configuration.md)；模型收到的回收提醒见
+[PARITY.md](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/PARITY.md#a-aligned-effective-behavior)。
 
 ## 常用操作
 
@@ -77,20 +84,20 @@ dsh plugin --profile web add @elvisw/dsh-magic-context
 
 本插件未移植两条上游命令：`/ctx-dream` 依赖整套 dreamer 任务；`/ctx-embed` 在上游为会话历史、
 记忆和 Git 提交建索引，本插件只为记忆建向量索引。详见
-[命令对照](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/PARITY.md#command-surface-upstream-commands-checked-at-v04959)。
+[命令对照](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/PARITY.md#command-surface-upstream-commands-checked-at-v04959)。
 
 ## 设置
 
 打开**设置 → Magic Context**。页面文字跟随宿主的中英文设置。
 
-![设置页上半部](https://raw.githubusercontent.com/elvisw/dsh-plugin-magic-context/main/docs/img/settings-page-v2-top.zh.png)
+![设置页上半部](https://raw.githubusercontent.com/nmapleaf/dsh-plugin-magic-context/main/docs/img/settings-page-v2-top.zh.png)
 
-![设置页下半部](https://raw.githubusercontent.com/elvisw/dsh-plugin-magic-context/main/docs/img/settings-page-v2-bottom.zh.png)
+![设置页下半部](https://raw.githubusercontent.com/nmapleaf/dsh-plugin-magic-context/main/docs/img/settings-page-v2-bottom.zh.png)
 
 - **摘要模型。** 可指定提供商和模型，也可留空跟随当前会话。推理强度从宿主模型列表里选。
 - **向量检索。** 默认用本地 MiniLM（384 维）。要用硅基流动等 OpenAI 兼容 API，先选预设，
   再加载模型列表、测试连接。密钥存入宿主凭据库，页面只显示是否已配置。
-- **压缩接管。** 默认关闭，仅适用于 flat/headless 宿主。开启前先看[配置步骤](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/configuration.md)。
+- **压缩接管。** 默认关闭，仅适用于 flat/headless 宿主。开启前先看[配置步骤](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/configuration.md)。
 - **项目记忆。** 如需关闭，在 profile 补丁的现有插件配置中把 `memory.enabled` 设为 `false`。
   `config:` 会替换整个配置块，省略的键（例如 `registerCompactionEngine`）也会被覆盖掉。
 
@@ -103,15 +110,15 @@ dsh plugin --profile web add @elvisw/dsh-magic-context
 （[源码](https://github.com/ccch1mneyyy/dsh-Go)、[发布版](https://github.com/ccch1mneyyy/dsh-Go/releases)）
 上验证。请选**手机本机引擎**。
 
-在「插件市场 → 适配 DSH Go」搜索 `@elvisw/dsh-magic-context`。市场要等目录更新的 PR 合并，
-版本可能落后于 npm。找不到所需版本时，在 App 的本机终端安装，然后重启引擎：
+在「插件市场 → 适配 DSH Go」搜索 `@nmapleaf/dsh-magic-context`。市场没有收录这个 fork 或
+找不到所需版本时，在 App 的本机终端安装本仓库的 release tarball，然后重启引擎：
 
 ```bash
-dsh plugin --profile web add @elvisw/dsh-magic-context
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.16/nmapleaf-dsh-magic-context-0.18.16.tgz
 ```
 
-默认安装 npm 上的 `latest`。在包名后加 `@<version>` 可固定版本，用
-`npm view @elvisw/dsh-magic-context dist-tags.latest` 可查当前版本。
+其他版本的 tarball 地址可在 [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases)
+页面找到。
 
 **建议在网页版配置魔法上下文。** 如果插件装在手机本机引擎里，在 dsh-go 打开
 **设置 → 界面 → 打开网页版**，再到 DSH 网页版的**设置 → Magic Context**。
@@ -129,10 +136,10 @@ dsh plugin --profile web add @elvisw/dsh-magic-context
 - **向量检索面板。** 显示 provider、模型、探测维度、覆盖率、重建进度。可以加载模型 ID、
   测试连接、确认后开始重建、暂停继续。打开面板或保存配置都不会自动探测或重建。
 
-![本会话上下文](https://raw.githubusercontent.com/elvisw/dsh-plugin-magic-context/main/docs/img/dsh-go-context.zh.png)
-![向量重建进度](https://raw.githubusercontent.com/elvisw/dsh-plugin-magic-context/main/docs/img/dsh-go-embedding.zh.png)
+![本会话上下文](https://raw.githubusercontent.com/nmapleaf/dsh-plugin-magic-context/main/docs/img/dsh-go-context.zh.png)
+![向量重建进度](https://raw.githubusercontent.com/nmapleaf/dsh-plugin-magic-context/main/docs/img/dsh-go-embedding.zh.png)
 
-[Android 验收报告](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/_bmad-output/initiative-dsh-magic-context/acceptance-android-dsh-go-2026-11-18-t25-local-vector/acceptance-report.md)
+[Android 验收报告](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/_bmad-output/initiative-dsh-magic-context/acceptance-android-dsh-go-2026-11-18-t25-local-vector/acceptance-report.md)
 记录了 0.18.0 上的本地向量索引、混合检索与语义检索，以及引擎重启后的持久化验证。
 该次验收未覆盖手机英文界面、iOS、长历史吞吐、真实服务商流量或中文关键词检索。
 
@@ -159,7 +166,7 @@ dsh-go 插件市场根据静态扫描的四项标记，把本插件评为 `high 
 保存在插件的运行库中。日志供排障时查阅，模型缓存用来避免重复下载。这些文件默认写在工作区外的
 `~/.local/share/cortexkit/magic-context-dsh-poc/`，可通过 `dataDir` 改路径。
 
-扫描命中和误报见 [`@elvisw/dsh-magic-context@0.18.0` 的扫描复核](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/_bmad-output/initiative-dsh-magic-context/acceptance-readme-rewrite-2026-11-19/acceptance-report.md#33-the-four-risk-flags--evidencemarket-risk-scanjson)。
+扫描命中和误报见 [`@elvisw/dsh-magic-context@0.18.0` 的扫描复核](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/_bmad-output/initiative-dsh-magic-context/acceptance-readme-rewrite-2026-11-19/acceptance-report.md#33-the-four-risk-flags--evidencemarket-risk-scanjson)。
 
 ## 已知限制
 
@@ -187,41 +194,41 @@ node scripts/mc-acceptance.mjs [--hours 72]    # 语料库验收，失败退出 
 
 **当前维护的**
 
-- [配置参考](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/configuration.md)——全部配置键、默认值和远程向量细节
-- [架构与内部结构](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/architecture.md)——目录、双库、存储与检索、组件地图、journal 事件类型
-- [术语表](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/glossary.md)——README 里出现过的内部词
-- [设置界面契约](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-settings-ui-contract.md)——设置页的宿主接缝与文案规则（英文）
-- [运维手册](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-operations-runbook-2026-10-10.md)——日常检查、阈值、故障处置
-- [升级跟随](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-upgrade-followup.md)——重新对齐流程
-- [独立包名与发布](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/independent-package-release.md)——包身份、迁移、发布流程
-- [PARITY.md](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/PARITY.md)——与上游适配器的逐条对齐
+- [配置参考](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/configuration.md)——全部配置键、默认值和远程向量细节
+- [架构与内部结构](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/architecture.md)——目录、双库、存储与检索、组件地图、journal 事件类型
+- [术语表](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/glossary.md)——README 里出现过的内部词
+- [设置界面契约](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-settings-ui-contract.md)——设置页的宿主接缝与文案规则（英文）
+- [运维手册](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-operations-runbook-2026-10-10.md)——日常检查、阈值、故障处置
+- [升级跟随](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-upgrade-followup.md)——重新对齐流程
+- [独立包名与发布](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/independent-package-release.md)——包身份、迁移、发布流程
+- [PARITY.md](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/PARITY.md)——与上游适配器的逐条对齐
 
 **历史资料**
 
 以下只作溯源保留，不是当前保证。每份文件开头都有自己的状态说明和证据基线。
 
-- [记忆写契约](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-write-contract.md)
-- [记忆提升契约](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-promotion-contract.md)
-- [记忆验收](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-acceptance.md)
-- [配置界面契约](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-config-ui-contract.md)
-- [主界面遥测契约](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-ui-telemetry-contract.md)
-- [hooks 覆盖](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-hooks-coverage-2026-10-08.md)
-- [移植可行性](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-port-feasibility-2026-10-06.md)
-- [平台接管与全域](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-platform-takeover-and-global-domains-2026-10-09.md)
-- [dreamer 向量决策](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-dreamer-vector-decision-2026-10-08.md)
-- [记忆机制清单](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/memory-mechanisms-inventory-2026-10-09.md)
-- [上游源码分析](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/upstream-source-analysis-2026-10-09.md)
-- [全域来源调查](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/global-domain-source-finding-2026-10-10.md)
-- [记忆架构挑战](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/memory-architecture-challenge-2026-10-10.md)
-- [域命名决定](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/domain-naming-work-global-2026-10-25.md)
-- [测试设计审计](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-test-design-audit-2026-10-07.md)
-- [surface 写审计](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-surface-write-audit-2026-10-09.md)
-- [本地向量运行时审计](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/local-embedding-runtime-audit-2026-10-15.md)
+- [记忆写契约](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-write-contract.md)
+- [记忆提升契约](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-promotion-contract.md)
+- [记忆验收](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-acceptance.md)
+- [配置界面契约](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-config-ui-contract.md)
+- [主界面遥测契约](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-ui-telemetry-contract.md)
+- [hooks 覆盖](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-hooks-coverage-2026-10-08.md)
+- [移植可行性](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-port-feasibility-2026-10-06.md)
+- [平台接管与全域](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-platform-takeover-and-global-domains-2026-10-09.md)
+- [dreamer 向量决策](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-dreamer-vector-decision-2026-10-08.md)
+- [记忆机制清单](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/memory-mechanisms-inventory-2026-10-09.md)
+- [上游源码分析](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/upstream-source-analysis-2026-10-09.md)
+- [全域来源调查](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/global-domain-source-finding-2026-10-10.md)
+- [记忆架构挑战](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/memory-architecture-challenge-2026-10-10.md)
+- [域命名决定](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/domain-naming-work-global-2026-10-25.md)
+- [测试设计审计](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-test-design-audit-2026-10-07.md)
+- [surface 写审计](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-surface-write-audit-2026-10-09.md)
+- [本地向量运行时审计](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/local-embedding-runtime-audit-2026-10-15.md)
 
 ## 参与
 
-- [CONTRIBUTING.md](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/CONTRIBUTING.md)：环境、代码约定、PR 流程
-- [SECURITY.md](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/SECURITY.md)：安全问题走私密通道
+- [CONTRIBUTING.md](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/CONTRIBUTING.md)：环境、代码约定、PR 流程
+- [SECURITY.md](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/SECURITY.md)：安全问题走私密通道
 
 ## 出处与许可
 
@@ -230,11 +237,11 @@ node scripts/mc-acceptance.mjs [--hours 72]    # 语料库验收，失败退出 
 （上游 npm 0.11.2，MIT，Copyright (c) 2026 wukai）。移植代码最初取自 Magic Context v0.46.0
 （MIT，Copyright (c) 2025 Ufuk Altinok）。本 fork 的修改同样采用 MIT，Copyright (c) 2026 elvisw。
 
-[更新日志](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/CHANGELOG.md)记录了 fork 以来
+[更新日志](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/CHANGELOG.md)记录了 fork 以来
 的改动，包括 `0.12.0` 对输出恢复行为的不兼容变更。`PARITY.md` 的行为对照基于 Magic Context
 v0.49.30，命令对照基于 v0.49.59；两者的范围以各自表格为准。
 
-上游版本和第三方署名见 [NOTICE](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/NOTICE)。
+上游版本和第三方署名见 [NOTICE](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/NOTICE)。
 
 **合规与免责声明**
 
@@ -242,6 +249,6 @@ v0.49.30，命令对照基于 v0.49.59；两者的范围以各自表格为准。
 - **第三方服务。** 配合本插件使用的模型服务、向量服务和其他第三方应用，适用各自的服务条款和计费规则。
 - **无担保，请备份数据。** 本插件按现状提供，不附带明示或默示担保。插件会改写对话历史、丢弃工具输出，
   并将记忆保存在本地 SQLite 文件中。请备份需要保留的数据。数据丢失、服务费用及其他损失的责任限制，
-  见 MIT [LICENSE](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/LICENSE)。
+  见 MIT [LICENSE](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/LICENSE)。
 
 以上说明不构成法律意见。软件许可及免责条款以许可证原文为准。

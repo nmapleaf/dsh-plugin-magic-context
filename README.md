@@ -1,11 +1,11 @@
 # Magic Context for DeepSeek Harness — elvisw fork
 
-[![CI](https://github.com/elvisw/dsh-plugin-magic-context/actions/workflows/ci.yml/badge.svg)](https://github.com/elvisw/dsh-plugin-magic-context/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/@elvisw/dsh-magic-context)](https://www.npmjs.com/package/@elvisw/dsh-magic-context)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/LICENSE)
-[![Node](https://img.shields.io/badge/node-%3E%3D22.19-brightgreen.svg)](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/package.json)
+[![CI](https://github.com/nmapleaf/dsh-plugin-magic-context/actions/workflows/ci.yml/badge.svg)](https://github.com/nmapleaf/dsh-plugin-magic-context/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/nmapleaf/dsh-plugin-magic-context)](https://github.com/nmapleaf/dsh-plugin-magic-context/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D22.19-brightgreen.svg)](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/package.json)
 
-> **English** | [简体中文](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/README.zh-CN.md)
+> **English** | [简体中文](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/README.zh-CN.md)
 
 This is a port of [Magic Context](https://github.com/cortexkit/magic-context/) to DeepSeek Harness.
 
@@ -16,25 +16,31 @@ when it needs it again.
 ## Install
 
 Requires Node ≥ 22.19. `engines.dsh` accepts [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
-`0.2.1-rc.1`, `0.2.2-rc.1` and `0.2.2-rc.5`. The `0.2.2-rc.5` check covered the Windows `web` profile only.
+`^0.3.0-rc.2`.
 The settings page and telemetry badge need the Web or desktop UI. For dsh-go, see [Android](#android).
 
 ```bash
-dsh plugin --profile web add @elvisw/dsh-magic-context
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.16/nmapleaf-dsh-magic-context-0.18.16.tgz
 ```
 
 For the desktop app, use its bundled CLI and `--profile desktop`. Substitute your profile name if
 you use a custom one. The package is prebuilt; restart the profile unless hot reload (HMR) is enabled.
 
-Keep the `@elvisw/` scope. The unscoped `dsh-magic-context` is a separate implementation.
+The package is distributed from this repository's [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases)
+as `nmapleaf-dsh-magic-context-<version>.tgz`. Replace `0.18.16` in both places in the URL to install another
+release.
 
-**Upgrading from an older package?** Remove `@elvisw/dsh-plugin-magic-context` (this fork's 0.12.x)
-or `dsh-plugin-magic-context` (the upstream DSH port) from the same profile before installing.
+**Upgrading from an older package?** Remove `@elvisw/dsh-magic-context`,
+`@elvisw/dsh-plugin-magic-context`, or `dsh-plugin-magic-context` from the same profile before installing.
 The packages share a loader ID (`magic-context-dsh`), so co-installing them can hide the settings page.
-The [migration guide](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/independent-package-release.md#用户迁移)
-has both uninstall commands. If you're upgrading from 0.12.x, follow its steps to rename the package
-in your profile patch after installing and before opening Settings. The rename leaves your memories,
-logs and data directory in place.
+After installing, if your profile patch still names an old package on the `magic-context-dsh` row,
+run the bundled migration helper before opening Settings:
+
+```bash
+node "<profile>/node_modules/@nmapleaf/dsh-magic-context/tools/migrate-profile-package-name.mjs" --patch "<profile>/cordis.patch.yml"
+```
+
+The rename leaves your memories, logs and data directory in place.
 
 ## What you get
 
@@ -54,8 +60,8 @@ size is unknown, only the count applies. Other tools go first, then
 `edit` / `write` / `apply_patch` / `grep` / `glob`, then `read` / `todowrite` / `task`, oldest
 first within each group. If the provider rejects a request as too long, the plugin can publish a
 ready summary, use the same reclaim order, and retry once if it changed the request. See the
-[configuration reference](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/configuration.md)
-for when forced reclaim is skipped, and [PARITY.md](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/PARITY.md#a-aligned-effective-behavior)
+[configuration reference](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/configuration.md)
+for when forced reclaim is skipped, and [PARITY.md](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/PARITY.md#a-aligned-effective-behavior)
 for the model's reclaim reminders.
 
 ## Common tasks
@@ -87,15 +93,15 @@ Ask in plain language to use the tools. Type slash commands directly.
 
 The port omits two upstream commands: `/ctx-dream` requires the full dreamer task set, and
 `/ctx-embed` indexes session history, memories and Git commits upstream. This port only indexes
-memories. See the [command comparison](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/PARITY.md#command-surface-upstream-commands-checked-at-v04959).
+memories. See the [command comparison](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/PARITY.md#command-surface-upstream-commands-checked-at-v04959).
 
 ## Settings
 
 Open **Settings → Magic Context**. The page follows the host's Chinese or English interface.
 
-![Settings page, upper half](https://raw.githubusercontent.com/elvisw/dsh-plugin-magic-context/main/docs/img/settings-page-v2-top.png)
+![Settings page, upper half](https://raw.githubusercontent.com/nmapleaf/dsh-plugin-magic-context/main/docs/img/settings-page-v2-top.png)
 
-![Settings page, lower half](https://raw.githubusercontent.com/elvisw/dsh-plugin-magic-context/main/docs/img/settings-page-v2-bottom.png)
+![Settings page, lower half](https://raw.githubusercontent.com/nmapleaf/dsh-plugin-magic-context/main/docs/img/settings-page-v2-bottom.png)
 
 - **Summary model.** Set a provider and model, or leave both empty to follow the session. Reasoning
   effort comes from the host model list.
@@ -103,7 +109,7 @@ Open **Settings → Magic Context**. The page follows the host's Chinese or Engl
   SiliconFlow, pick the preset, load the model list and test the connection. The host credential store
   holds the key; the page only shows whether it is configured.
 - **Compaction takeover.** Off by default. Applies only to flat/headless hosts. See the
-  [setup steps](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/configuration.md) before enabling it.
+  [setup steps](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/configuration.md) before enabling it.
 - **Project memory.** To disable it, set `memory.enabled: false` in the existing plugin configuration
   in your profile patch. A `config:` override replaces the whole block, including any keys you omit
   such as `registerCompactionEngine`.
@@ -118,16 +124,16 @@ Native panels have been available since plugin version 0.18.0 and were verified 
 ([source](https://github.com/ccch1mneyyy/dsh-Go),
 [releases](https://github.com/ccch1mneyyy/dsh-Go/releases)). Choose the **on-device engine**.
 
-Open **Plugin market → DSH Go adapter** and search for `@elvisw/dsh-magic-context`. The market
-catalog updates after its pull request is merged, so it can lag behind npm. If the version you
-want is missing, use the app's local terminal and restart the engine after installation:
+Open **Plugin market → DSH Go adapter** and search for `@nmapleaf/dsh-magic-context`. If the market
+does not list this fork or the version you want is missing, use the app's local terminal to install
+the release tarball from this repository, then restart the engine:
 
 ```bash
-dsh plugin --profile web add @elvisw/dsh-magic-context
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.16/nmapleaf-dsh-magic-context-0.18.16.tgz
 ```
 
-That installs npm's `latest`. Append `@<version>` to pin a version, or run
-`npm view @elvisw/dsh-magic-context dist-tags.latest` to check the current tag.
+Use the [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases) page to find another
+version's tarball URL.
 
 **Configure Magic Context in Web mode.** If the plugin is installed on your phone's engine, open
 **Settings → Interface → Open the web app** in dsh-go, then **Settings → Magic Context** in DSH Web.
@@ -149,10 +155,10 @@ Enter remote credentials in Web or desktop settings: the native key field is dis
   load model IDs, test the connection, start a rebuild after confirmation, and pause or resume.
   Opening the panel or saving config never probes or rebuilds on its own.
 
-![Session context](https://raw.githubusercontent.com/elvisw/dsh-plugin-magic-context/main/docs/img/dsh-go-context.zh.png)
-![Vector rebuild progress](https://raw.githubusercontent.com/elvisw/dsh-plugin-magic-context/main/docs/img/dsh-go-embedding.zh.png)
+![Session context](https://raw.githubusercontent.com/nmapleaf/dsh-plugin-magic-context/main/docs/img/dsh-go-context.zh.png)
+![Vector rebuild progress](https://raw.githubusercontent.com/nmapleaf/dsh-plugin-magic-context/main/docs/img/dsh-go-embedding.zh.png)
 
-The [Android verification report](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/_bmad-output/initiative-dsh-magic-context/acceptance-android-dsh-go-2026-11-18-t25-local-vector/acceptance-report.md)
+The [Android verification report](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/_bmad-output/initiative-dsh-magic-context/acceptance-android-dsh-go-2026-11-18-t25-local-vector/acceptance-report.md)
 records local indexing, hybrid and semantic search, and persistence across an engine restart on 0.18.0.
 It did not cover the English mobile UI, iOS, long-history throughput, live provider traffic or
 Chinese keyword retrieval.
@@ -187,7 +193,7 @@ keeps activity records for troubleshooting, and the model cache avoids repeat do
 files default to `~/.local/share/cortexkit/magic-context-dsh-poc/`, outside the workspace.
 Set `dataDir` to use a different location.
 
-See the [scan replay for `@elvisw/dsh-magic-context@0.18.0`](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/_bmad-output/initiative-dsh-magic-context/acceptance-readme-rewrite-2026-11-19/acceptance-report.md#33-the-four-risk-flags--evidencemarket-risk-scanjson) for the matched files and false positives.
+See the [scan replay for `@elvisw/dsh-magic-context@0.18.0`](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/_bmad-output/initiative-dsh-magic-context/acceptance-readme-rewrite-2026-11-19/acceptance-report.md#33-the-four-risk-flags--evidencemarket-risk-scanjson) for the matched files and false positives.
 
 ## Known limits
 
@@ -219,42 +225,42 @@ node scripts/mc-acceptance.mjs [--hours 72]    # corpus acceptance, exits 1 on f
 
 **Currently maintained**
 
-- [Configuration reference](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/configuration.md) — every key, its default, and remote embedding details
-- [Architecture and internals](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/architecture.md) — layout, the two databases, storage and retrieval, journal kinds
-- [Glossary](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/glossary.md) — internal terms (Chinese)
-- [Settings UI contract](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-settings-ui-contract.md) — host seams and copy rules for the settings page
-- [Operations runbook](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-operations-runbook-2026-10-10.md) — routine checks, thresholds, incident handling
-- [Upgrade follow-up](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-upgrade-followup.md) — the re-alignment process
-- [Package identity and release](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/independent-package-release.md) — package identity, migration, release flow
-- [PARITY.md](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/PARITY.md) — line-by-line alignment with the upstream adapters
+- [Configuration reference](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/configuration.md) — every key, its default, and remote embedding details
+- [Architecture and internals](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/architecture.md) — layout, the two databases, storage and retrieval, journal kinds
+- [Glossary](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/glossary.md) — internal terms (Chinese)
+- [Settings UI contract](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-settings-ui-contract.md) — host seams and copy rules for the settings page
+- [Operations runbook](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-operations-runbook-2026-10-10.md) — routine checks, thresholds, incident handling
+- [Upgrade follow-up](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-upgrade-followup.md) — the re-alignment process
+- [Package identity and release](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/independent-package-release.md) — package identity, migration, release flow
+- [PARITY.md](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/PARITY.md) — line-by-line alignment with the upstream adapters
 
 **Historical material**
 
 Kept for provenance only, not a current guarantee. Each file opens with its own status note and
 evidence baseline.
 
-- [Memory write contract](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-write-contract.md)
-- [Memory promotion contract](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-promotion-contract.md)
-- [Memory acceptance](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-acceptance.md)
-- [Config UI contract](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-config-ui-contract.md)
-- [Main-UI telemetry contract](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-ui-telemetry-contract.md)
-- [Hooks coverage](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-hooks-coverage-2026-10-08.md)
-- [Port feasibility](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-port-feasibility-2026-10-06.md)
-- [Platform takeover and domains](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-platform-takeover-and-global-domains-2026-10-09.md)
-- [Dreamer vector decision](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-dreamer-vector-decision-2026-10-08.md)
-- [Memory mechanisms inventory](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/memory-mechanisms-inventory-2026-10-09.md)
-- [Upstream source analysis](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/upstream-source-analysis-2026-10-09.md)
-- [Domain source investigation](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/global-domain-source-finding-2026-10-10.md)
-- [Memory architecture challenge](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/memory-architecture-challenge-2026-10-10.md)
-- [Domain naming decision](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/domain-naming-work-global-2026-10-25.md)
-- [Test design audit](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-test-design-audit-2026-10-07.md)
-- [Surface write audit](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/dsh-surface-write-audit-2026-10-09.md)
-- [Local embedding runtime audit](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/docs/local-embedding-runtime-audit-2026-10-15.md)
+- [Memory write contract](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-write-contract.md)
+- [Memory promotion contract](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-promotion-contract.md)
+- [Memory acceptance](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-memory-acceptance.md)
+- [Config UI contract](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-config-ui-contract.md)
+- [Main-UI telemetry contract](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-ui-telemetry-contract.md)
+- [Hooks coverage](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-hooks-coverage-2026-10-08.md)
+- [Port feasibility](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-port-feasibility-2026-10-06.md)
+- [Platform takeover and domains](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-platform-takeover-and-global-domains-2026-10-09.md)
+- [Dreamer vector decision](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-dreamer-vector-decision-2026-10-08.md)
+- [Memory mechanisms inventory](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/memory-mechanisms-inventory-2026-10-09.md)
+- [Upstream source analysis](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/upstream-source-analysis-2026-10-09.md)
+- [Domain source investigation](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/global-domain-source-finding-2026-10-10.md)
+- [Memory architecture challenge](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/memory-architecture-challenge-2026-10-10.md)
+- [Domain naming decision](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/domain-naming-work-global-2026-10-25.md)
+- [Test design audit](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-plugin-test-design-audit-2026-10-07.md)
+- [Surface write audit](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/dsh-surface-write-audit-2026-10-09.md)
+- [Local embedding runtime audit](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/docs/local-embedding-runtime-audit-2026-10-15.md)
 
 ## Contributing
 
-- [CONTRIBUTING.md](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/CONTRIBUTING.md) — environment, code conventions, PR flow
-- [SECURITY.md](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/SECURITY.md) — report vulnerabilities privately
+- [CONTRIBUTING.md](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/CONTRIBUTING.md) — environment, code conventions, PR flow
+- [SECURITY.md](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/SECURITY.md) — report vulnerabilities privately
 
 ## Provenance and license
 
@@ -264,12 +270,12 @@ This repository is a fork of the DSH port
 Magic Context v0.46.0 (MIT, Copyright (c) 2025 Ufuk Altinok). Changes in this fork are
 Copyright (c) 2026 elvisw, also under MIT.
 
-The [changelog](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/CHANGELOG.md) records
+The [changelog](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/CHANGELOG.md) records
 changes since the fork, including the breaking change to output recovery in `0.12.0`.
 The behaviour comparison in `PARITY.md` uses Magic Context v0.49.30; the command comparison uses
 v0.49.59. Each covers the items listed in its table.
 
-See [NOTICE](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/NOTICE) for upstream
+See [NOTICE](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/NOTICE) for upstream
 revisions and third-party notices.
 
 **Compliance and disclaimer**
@@ -280,7 +286,7 @@ revisions and third-party notices.
 - **No warranty; back up your data.** The plugin is provided “as is,” without express or implied
   warranties. It rewrites conversation history, drops tool output and stores memories in local
   SQLite files. Back up any data you need to keep. See the MIT
-  [LICENSE](https://github.com/elvisw/dsh-plugin-magic-context/blob/main/LICENSE) for the full terms,
+  [LICENSE](https://github.com/nmapleaf/dsh-plugin-magic-context/blob/main/LICENSE) for the full terms,
   including limits on liability for data loss, service charges or other damages.
 
 This summary is not legal advice. The license text governs the terms of the software.

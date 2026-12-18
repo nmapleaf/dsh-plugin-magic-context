@@ -75,6 +75,13 @@ describe('profile package-name migration', () => {
     expect(result.text).not.toContain('@elvisw/dsh-plugin-magic-context')
   })
 
+  it('rewrites the previous fork package name', () => {
+    const text = fixture('x').replace('@elvisw/dsh-plugin-magic-context', '@elvisw/dsh-magic-context')
+    const result = migratePatchText(text)
+    expect(result.state).toBe('rewritten')
+    expect(result.text).toContain(`name: '${NEW_NAME}'`)
+  })
+
   it('accepts the upstream old name and double quotes', () => {
     const text = fixture('x', '"').replace('@elvisw/dsh-plugin-magic-context', 'dsh-plugin-magic-context')
     const result = migratePatchText(text)
