@@ -244,6 +244,9 @@ One `settings.section` card, rendered as a tabbed page:
   Home and End move between tabs.
 - Sections: each tab owns one section. Every one of the 35 `FIELDS` belongs to exactly
   one section and one placement (common/advanced); `FIELDS` remains the only inventory.
+- Field layout: common and expanded advanced fields share the same bordered grid well.
+  A section's top-level boolean switch (历史摘要启用, 日志启用, 注册压缩引擎) sits at
+  the right of its heading row instead of inside the field grid.
 - Advanced disclosures: General budgets, Historian limits, Journal mirror,
   Embedding auth/dimensions/query instruction/document prefix/timeouts/batch size.
 - Status strip: text only, last child above the fixed host footer: saved, unsaved

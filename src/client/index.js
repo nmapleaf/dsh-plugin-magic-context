@@ -761,6 +761,18 @@ window.__ModuleLoader__.load({
       textDecoration: 'underline',
     }
 
+    /** Bordered well shared by the common and advanced field grids. */
+    const FIELD_GROUP_STYLE = {
+      border: '0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,.25))',
+      borderRadius: 'var(--dsw-radius-md, 8px)',
+      padding: '8px 10px',
+      margin: '4px 0 0',
+      minWidth: 0,
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
+      columnGap: 12,
+    }
+
     /**
      * T39: the `embedding.model` field renders as a select whenever a service is
      * chosen and the loaded list can show the value — including the empty value,
@@ -2720,40 +2732,46 @@ window.__ModuleLoader__.load({
           ])
         }
 
+        const renderBooleanField = (spec, state, inline) => {
+          const id = 'mc-field-' + fieldKey(spec.path)
+          return el('div', {
+            key: id,
+            style: { display: 'flex', alignItems: 'center', gap: 8, margin: inline ? 0 : '8px 0' },
+          }, [
+            el('span', { key: 'label', style: { fontSize: 12 } }, t(spec.labelKey)),
+            Switch !== undefined
+              ? el(Switch, {
+                key: 'switch',
+                checked: state.value,
+                disabled: !shell.writable,
+                label: t(spec.labelKey),
+                onChange: (next) => stage(fieldKey(spec.path), { clear: false, bool: next }),
+              })
+              : el('input', {
+                key: 'switch',
+                type: 'checkbox',
+                checked: state.value,
+                disabled: !shell.writable,
+                'aria-label': t(spec.labelKey),
+                onChange: (event) => stage(fieldKey(spec.path), { clear: false, bool: event.target.checked }),
+              }),
+            state.overridden
+              ? el('button', {
+                key: 'reset',
+                type: 'button',
+                disabled: !shell.writable,
+                onClick: () => stage(fieldKey(spec.path), { clear: true }),
+              }, valueLabels.reset)
+              : null,
+          ])
+        }
+
         const renderField = (spec) => {
           const state = view(spec)
           const id = 'mc-field-' + fieldKey(spec.path)
           if (spec.kind === 'secret') return renderSecretField(spec)
           if (fieldKey(spec.path) === 'embedding.model') return renderModelField(spec, state)
-          if (spec.kind === 'boolean') {
-            return el('div', { key: id, style: { display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' } }, [
-              el('span', { key: 'label', style: { fontSize: 12 } }, t(spec.labelKey)),
-              Switch !== undefined
-                ? el(Switch, {
-                  key: 'switch',
-                  checked: state.value,
-                  disabled: !shell.writable,
-                  label: t(spec.labelKey),
-                  onChange: (next) => stage(fieldKey(spec.path), { clear: false, bool: next }),
-                })
-                : el('input', {
-                  key: 'switch',
-                  type: 'checkbox',
-                  checked: state.value,
-                  disabled: !shell.writable,
-                  'aria-label': t(spec.labelKey),
-                  onChange: (event) => stage(fieldKey(spec.path), { clear: false, bool: event.target.checked }),
-                }),
-              state.overridden
-                ? el('button', {
-                  key: 'reset',
-                  type: 'button',
-                  disabled: !shell.writable,
-                  onClick: () => stage(fieldKey(spec.path), { clear: true }),
-                }, valueLabels.reset)
-                : null,
-            ])
-          }
+          if (spec.kind === 'boolean') return renderBooleanField(spec, state, false)
           if (spec.kind === 'route-provider' || spec.kind === 'route-model') {
             return renderRouteField(spec, state, true)
           }
@@ -2967,7 +2985,8 @@ window.__ModuleLoader__.load({
 
         const renderSection = (section) => {
           const selected = section.id === activeTab
-          const commonSpecs = section.common.filter(specVisible)
+          const headerSpec = section.common.find((spec) => spec.kind === 'boolean' && specVisible(spec))
+          const commonSpecs = section.common.filter((spec) => specVisible(spec) && spec !== headerSpec)
           const advancedSpecs = section.advanced.filter(specVisible)
           const advanced = advancedSpecs.length > 0
           const open = advanced && (advancedOpen[section.id] === true
@@ -2977,6 +2996,9 @@ window.__ModuleLoader__.load({
           const chip = section.id === 'embedding' && embeddingStatus !== null
             ? t(embeddingStateKey(embeddingStatus.state))
             : null
+          const headerToggle = headerSpec === undefined
+            ? null
+            : renderBooleanField(headerSpec, view(headerSpec), true)
           return el('section', {
             key: section.id,
             id: 'mc-section-' + section.id,
@@ -2986,18 +3008,24 @@ window.__ModuleLoader__.load({
             hidden: !selected,
             style: { padding: '14px 0 4px' },
           }, [
-            el('div', { key: 'head', style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 } }, [
+            el('div', { key: 'head', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' } }, [
               el('h3', { key: 'title', style: { margin: 0, fontSize: 14, fontWeight: 600 } }, t(section.titleKey)),
-              chip === null ? null : el('span', {
-                key: 'chip',
-                style: { fontSize: 11, border: '0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' },
-              }, chip),
+              headerToggle === null && chip === null ? null : el('div', {
+                key: 'head-side',
+                style: { display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 },
+              }, [
+                headerToggle,
+                chip === null ? null : el('span', {
+                  key: 'chip',
+                  style: { fontSize: 11, border: '0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,.3))', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' },
+                }, chip),
+              ]),
             ]),
             el('p', { key: 'desc', style: { margin: '4px 0 8px', fontSize: 11.5, opacity: 0.65 } }, t(section.descKey)),
             el('fieldset', {
               key: 'common',
               disabled: !shell.writable,
-              style: { border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', columnGap: 12 },
+              style: FIELD_GROUP_STYLE,
             }, fields),
             section.id === 'embedding' && providerText !== 'openai-compatible'
               ? el('p', { key: 'embedding-mode-note', style: { margin: '4px 0 0', fontSize: 11.5, opacity: 0.7 } },
@@ -3017,7 +3045,7 @@ window.__ModuleLoader__.load({
               key: 'advanced',
               id: 'mc-section-' + section.id + '-advanced',
               disabled: !shell.writable,
-              style: { border: '0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,.25))', borderRadius: 'var(--dsw-radius-md, 8px)', padding: '8px 10px', margin: '4px 0 0', minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', columnGap: 12 },
+              style: FIELD_GROUP_STYLE,
             }, advancedFields) : null,
           ])
         }
