@@ -38,7 +38,7 @@ dictionaries. The slot renderer passes the namespace-bound `t` to the card as
 `props.t`; the card falls back to the shipped translator only outside a slot.
 
 - Every **card-owned** string resolves through `t(...)`: all 35 field labels and hints,
-  the five section titles/descriptions, the four summary metrics, the jump row, the status
+  the five section titles/descriptions, the four summary metrics, the tab bar, the status
   strip, the advanced disclosure, the embedding action bar, both confirmation dialogs, the
   `Auto` route captions, the form frame (`unavailable` / `readOnly` / `saveFailed` / `save` /
   `saving` / `Modified` / `Reset` / `Invalid` / `Not a number`), and the effort picker captions.
@@ -233,15 +233,17 @@ background timeout, query timeout and batch size.
 
 ## 9. Settings layout and actions (T21)
 
-One `settings.section` card, rendered as a single page:
+One `settings.section` card, rendered as a tabbed page:
 
 - Summary strip: reclaim policy (`execute/force`), Historian (`on/off` + effort),
   vector space (local/off/remote + model), rebuild (state + coverage). Values come
   only from the config snapshot and `/mc-embedding/status`; unknown is `—`, never 0.
-- Jump row: scrolls to one of five sections without remounting or dropping drafts.
-- Sections: 常规, 历史摘要, 日志, 向量检索, 维护与诊断. Every one of the 35
-  `FIELDS` belongs to exactly one section and one placement (common/advanced);
-  `FIELDS` remains the only inventory.
+- Tabs: 常规, 历史摘要, 日志, 向量检索, 维护与诊断. Selecting a tab shows only that
+  section's fields and description; switching never remounts the card or drops drafts.
+  The summary's vector metric switches to the 向量检索 tab. ArrowLeft/ArrowRight,
+  Home and End move between tabs.
+- Sections: each tab owns one section. Every one of the 35 `FIELDS` belongs to exactly
+  one section and one placement (common/advanced); `FIELDS` remains the only inventory.
 - Advanced disclosures: General budgets, Historian limits, Journal mirror,
   Embedding auth/dimensions/query instruction/document prefix/timeouts/batch size.
 - Status strip: text only, last child above the fixed host footer: saved, unsaved

@@ -988,6 +988,7 @@ window.__ModuleLoader__.load({
       'settings.section.embedding.desc',
       'settings.section.maintenance.title',
       'settings.section.maintenance.desc',
+      'settings.section.tabsLabel',
       'settings.section.advanced',
       'settings.section.advancedOpen',
       'settings.section.advancedClose',
@@ -1441,6 +1442,7 @@ window.__ModuleLoader__.load({
         const [embeddingKeyBusy, setEmbeddingKeyBusy] = useState(false)
         const [embeddingKeyMessage, setEmbeddingKeyMessage] = useState('')
         const [advancedOpen, setAdvancedOpen] = useState({})
+        const [activeTab, setActiveTab] = useState(SETTINGS_SECTIONS[0].id)
         const [confirmAction, setConfirmAction] = useState(null)
         // T39: the model field is a picker while the loaded list can represent
         // the value; manual mode is the escape hatch for an id the list lacks.
@@ -2775,13 +2777,25 @@ window.__ModuleLoader__.load({
           })
         }
 
-        const jumpTo = (id) => {
-          if (typeof document === 'undefined') return
-          const node = document.getElementById('mc-section-' + id)
-          if (node === null || typeof node.scrollIntoView !== 'function') return
-          const reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-            && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          node.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+        const selectTab = (id) => {
+          if (!sections.some((section) => section.id === id)) return
+          setActiveTab(id)
+        }
+
+        const onTabKeyDown = (event, index) => {
+          let target = -1
+          if (event.key === 'ArrowRight') target = (index + 1) % sections.length
+          else if (event.key === 'ArrowLeft') target = (index - 1 + sections.length) % sections.length
+          else if (event.key === 'Home') target = 0
+          else if (event.key === 'End') target = sections.length - 1
+          if (target < 0) return
+          event.preventDefault()
+          const next = sections[target]
+          setActiveTab(next.id)
+          if (typeof document !== 'undefined') {
+            const button = document.getElementById('mc-tab-' + next.id)
+            if (button !== null && typeof button.focus === 'function') button.focus()
+          }
         }
 
         const summaryValue = (key, value, onClick) => el('div', {
@@ -2852,31 +2866,55 @@ window.__ModuleLoader__.load({
           }, [
             summaryValue('settings.summary.policy', policyValue),
             summaryValue('settings.summary.historian', historianValue),
-            summaryValue('settings.summary.vector', vectorValue, () => jumpTo('embedding')),
+            summaryValue('settings.summary.vector', vectorValue, () => selectTab('embedding')),
             summaryValue('settings.summary.rebuild', rebuildValue),
           ])
         }
 
-        const renderJumpRow = () => el('div', {
-          key: 'mc-jump-row',
-          'data-mc-jump-row': 'true',
-          style: { display: 'flex', gap: 10, overflowX: 'auto', padding: '4px 0 8px', borderBottom: '0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,.25))' },
-        }, sections.map((section) => el('button', {
-          key: section.id,
-          type: 'button',
-          onClick: () => jumpTo(section.id),
+        const renderTabs = () => el('div', {
+          key: 'mc-tabs',
+          role: 'tablist',
+          'aria-label': t('settings.section.tabsLabel'),
+          'data-mc-tabs': 'true',
           style: {
-            border: 0,
-            background: 'transparent',
-            color: 'inherit',
-            font: 'inherit',
-            fontSize: 12,
-            fontWeight: 600,
-            whiteSpace: 'nowrap',
-            cursor: 'pointer',
-            padding: '2px 0',
+            display: 'flex',
+            gap: 2,
+            overflowX: 'auto',
+            margin: '2px 0 0',
+            borderBottom: '0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,.25))',
           },
-        }, t(section.titleKey))))
+        }, sections.map((section, index) => {
+          const selected = activeTab === section.id
+          return el('button', {
+            key: section.id,
+            id: 'mc-tab-' + section.id,
+            type: 'button',
+            role: 'tab',
+            'aria-selected': selected,
+            'aria-controls': 'mc-section-' + section.id,
+            tabIndex: selected ? 0 : -1,
+            'data-mc-tab': section.id,
+            onClick: () => selectTab(section.id),
+            onKeyDown: (event) => onTabKeyDown(event, index),
+            style: {
+              border: 0,
+              borderBottom: selected
+                ? '2px solid var(--dsw-alias-label-primary, currentColor)'
+                : '2px solid transparent',
+              marginBottom: '-1px',
+              background: 'transparent',
+              color: 'inherit',
+              opacity: selected ? 1 : 0.62,
+              font: 'inherit',
+              fontSize: 12.5,
+              fontWeight: selected ? 600 : 500,
+              whiteSpace: 'nowrap',
+              cursor: 'pointer',
+              padding: '8px 11px',
+              transition: 'opacity .15s ease',
+            },
+          }, t(section.titleKey))
+        }))
 
         const renderStatusStrip = () => {
           const invalidCount = FIELDS.filter((spec) => specVisible(spec) && view(spec).invalid).length
@@ -2928,6 +2966,7 @@ window.__ModuleLoader__.load({
         }
 
         const renderSection = (section) => {
+          const selected = section.id === activeTab
           const commonSpecs = section.common.filter(specVisible)
           const advancedSpecs = section.advanced.filter(specVisible)
           const advanced = advancedSpecs.length > 0
@@ -2941,8 +2980,11 @@ window.__ModuleLoader__.load({
           return el('section', {
             key: section.id,
             id: 'mc-section-' + section.id,
+            role: 'tabpanel',
+            'aria-labelledby': 'mc-tab-' + section.id,
             'data-mc-section': section.id,
-            style: { padding: '16px 0', borderTop: '0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,.25))' },
+            hidden: !selected,
+            style: { padding: '14px 0 4px' },
           }, [
             el('div', { key: 'head', style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 } }, [
               el('h3', { key: 'title', style: { margin: 0, fontSize: 14, fontWeight: 600 } }, t(section.titleKey)),
@@ -3027,7 +3069,7 @@ window.__ModuleLoader__.load({
           onDiscard: discard,
         }, [
           renderSummary(),
-          renderJumpRow(),
+          renderTabs(),
           ...sections.map(renderSection),
           renderStatusStrip(),
           renderDiscardDrafts(),
@@ -3535,6 +3577,7 @@ window.__ModuleLoader__.load({
         'settings.section.embedding.desc': '本地优先；远程提供商需要显式开始重建。',
         'settings.section.maintenance.title': '维护与诊断',
         'settings.section.maintenance.desc': '维护校验路由、压缩引擎开关和完整诊断入口。',
+        'settings.section.tabsLabel': 'Magic Context 设置分区',
         'settings.section.advanced': '高级',
         'settings.section.advancedOpen': '展开高级设置',
         'settings.section.advancedClose': '收起高级设置',
@@ -3906,6 +3949,7 @@ window.__ModuleLoader__.load({
         'settings.section.embedding.desc': 'Local first; a remote provider needs an explicit rebuild start.',
         'settings.section.maintenance.title': 'Maintenance and diagnostics',
         'settings.section.maintenance.desc': 'Verify route, compaction switch and the full diagnostic entry.',
+        'settings.section.tabsLabel': 'Magic Context settings sections',
         'settings.section.advanced': 'Advanced',
         'settings.section.advancedOpen': 'Expand advanced settings',
         'settings.section.advancedClose': 'Collapse advanced settings',
