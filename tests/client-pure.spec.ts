@@ -101,6 +101,7 @@ const api = factory((name) => {
     }
     embeddingFieldVisible: (key: string, provider: string, keySource?: string, presetOwnsTransport?: boolean) => boolean
     normalizeEmbeddingPreset: (value: unknown) => string
+    embeddingKeyEnvForPreset: (preset: unknown) => string
     normalizeEndpointText: (value: unknown) => string
     embeddingPresetOwnsTransport: (preset: unknown, endpoint: unknown, authHeader: unknown) => boolean
     SILICONFLOW_ENDPOINT: string
@@ -753,7 +754,7 @@ describe('routePairOps — the pin-pair write semantics', () => {
 })
 
 describe('settings information architecture (T21)', () => {
-  const { fieldSpecs, fieldSections, layoutOf, settingsSummary, embeddingActionState, embeddingStatusFlags, embeddingFieldVisible, embeddingKeyRowState, embeddingStateKeys, normalizeEmbeddingPreset, normalizeEndpointText, embeddingPresetOwnsTransport, SILICONFLOW_ENDPOINT, embeddingModelFieldMode, embeddingModelSelectValue, embeddingProbeResultText, EMBEDDING_ERROR_KEYS, MANUAL_MODEL_VALUE, embeddingDraftControls, embeddingBlockReason, EMBEDDING_BLOCK_KEYS } = api.__diagnostics
+  const { fieldSpecs, fieldSections, layoutOf, settingsSummary, embeddingActionState, embeddingStatusFlags, embeddingFieldVisible, embeddingKeyRowState, embeddingStateKeys, normalizeEmbeddingPreset, embeddingKeyEnvForPreset, normalizeEndpointText, embeddingPresetOwnsTransport, SILICONFLOW_ENDPOINT, embeddingModelFieldMode, embeddingModelSelectValue, embeddingProbeResultText, EMBEDDING_ERROR_KEYS, MANUAL_MODEL_VALUE, embeddingDraftControls, embeddingBlockReason, EMBEDDING_BLOCK_KEYS } = api.__diagnostics
 
   it('gives every field exactly one section and one placement', () => {
     const sections = fieldSections()
@@ -948,6 +949,9 @@ describe('settings information architecture (T21)', () => {
     expect(normalizeEmbeddingPreset(' SiliconFlow ')).toBe('siliconflow')
     expect(normalizeEmbeddingPreset('custom')).toBe('custom')
     expect(normalizeEmbeddingPreset('openai')).toBe('custom')
+    expect(embeddingKeyEnvForPreset('')).toBe('SILICONFLOW_API_KEY')
+    expect(embeddingKeyEnvForPreset('siliconflow')).toBe('SILICONFLOW_API_KEY')
+    expect(embeddingKeyEnvForPreset('custom')).toBe('OPENAI_API_KEY')
     // Endpoint comparison drops a trailing slash or /embeddings, as the resolver does.
     expect(normalizeEndpointText(' https://api.siliconflow.cn/v1/ ')).toBe(SILICONFLOW_ENDPOINT)
     expect(normalizeEndpointText('https://api.siliconflow.cn/v1/embeddings')).toBe(SILICONFLOW_ENDPOINT)

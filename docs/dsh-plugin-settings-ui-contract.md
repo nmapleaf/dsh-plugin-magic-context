@@ -28,8 +28,9 @@ The single registration declares `locale: 'magic-context'` and the section uses
 `label: () => t('title')`, so the navigation label follows the active DSH language.
 It is disposed with the `whileServed` effect.
 
-Each mount owns its own drafts. The host footer Save is the only user-visible Save;
-the card never renders a second Save, a global Reset or a footer slot.
+Each mount owns its own drafts. The card footer renders one Save button matching the
+host style; section-level Reset buttons sit beside it and the card renders no global
+Reset or second Save.
 
 ## 2. Localization contract
 
@@ -151,16 +152,15 @@ this fork added its concrete use case and evidence there on 2026-11-16.
 
 - The redesigned card requires the `settings.section` slot. A host without it shows no
   Magic Context configuration card; there is no legacy Plugins-page fallback anymore.
-- The card also requires `SettingsForm` and `SettingsValueField` from
-  `@deepseek-ai/dsh-client-ui-primitives`. Without those primitives it renders the
-  localized unavailable notice only: no fields, no second Save and no plain-control
-  fallback.
+- The card renders its own form shell using the host's visual tokens and requires
+  `SettingsValueField` from `@deepseek-ai/dsh-client-ui-primitives`. Without that
+  primitive it renders the localized unavailable notice only: no fields and no
+  plain-control fallback.
 - A shell without `remote.session.modelCatalog()` keeps the route and effort fields on
   plain text; no catalog data is invented.
-- The host `SettingsForm` has no footer slot, no `busy` prop, no global Reset and no
-  close interception. The card places a text-only status strip above the fixed host
-  footer and refuses writes through its own `onSave` guard while a probe or migration
-  is in flight; it does not pretend the host Save can be disabled through a busy prop.
+- The card owns its footer so section-level Reset buttons can sit beside Save. Its
+  Save button matches the host Save look and uses the same revision-fenced mutation;
+  it refuses writes while a probe or migration is in flight.
 
 ## 7. Evidence baseline
 
@@ -207,19 +207,26 @@ background timeout, query timeout and batch size.
   resolves literal `apiKey` → host credential store under `apiKeyEnv` →
   environment. The schema default reference is `SILICONFLOW_API_KEY`. An empty
   reference is **unset**: on the SiliconFlow preset it still falls back to the
-  default environment variable, while on a custom preset it means no auth
-  (the desktop card saves an explicit empty string rather than unsetting it).
+  default environment variable, while on a custom preset it means no auth.
+  The desktop card no longer exposes a free-form reference input: the active
+  preset fixes it (`siliconflow` → `SILICONFLOW_API_KEY`, `custom` →
+  `OPENAI_API_KEY`), and only that preset's key field is shown. The field is
+  labelled with the fixed reference and provides its own Save key and Clear
+  credential actions. Switching preset stages the matching hidden reference.
   dsh-go hides `role('credential-ref')` fields, so the native form is designed
   to bind the secret to the saved reference or that default; a different
   reference must be saved on desktop first. dsh-go 1.1.0's bridge does not yet
   return `credentialRef`, so its native input currently renders unbound and
   disabled ([issue #1493](https://github.com/ccch1mneyyy/dsh-Go/issues/1493)).
-- The desktop card's secret row is bound to the **saved** reference. It calls
-  `remote.credentials.set(ref, value)` / `unset(ref)`, never
-  `configForms.mutate`; it clears the input after save, shows only
-  configured/unconfigured and the source, and is disabled while the reference is
-  dirty, empty, malformed, the form is read-only, or the host exposes no
-  credential store. The environment fallback remains available in those cases.
+- The desktop card's secret row is bound to the fixed reference of the active
+  preset. It calls `remote.credentials.set(ref, value)` / `unset(ref)`; it
+  clears the input after save, shows only configured/unconfigured and the
+  source, and is disabled while the preset/reference draft is dirty, the form is
+  read-only, or the host exposes no credential store. If the stored reference
+  differs from the active preset's fixed reference, saving a key first persists
+  that hidden reference through the card's normal revision-fenced save so the
+  runtime reads the same credential. The environment fallback remains available
+  in those cases.
   Android's native form uses the same schema: the sibling
   `role('credential-ref')` field names the credential, and the host's
   `SecretFieldTile` is designed to call its credential store. No Flutter change
@@ -249,12 +256,17 @@ One `settings.section` card, rendered as a tabbed page:
   the right of its heading row instead of inside the field grid.
 - Advanced disclosures: General budgets, Historian limits, Journal mirror,
   Embedding auth/dimensions/query instruction/document prefix/timeouts/batch size.
-- Status strip: text only, last child above the fixed host footer: saved, unsaved
-  count, invalid count, saving, working (probe/load/test), or migrating-busy. It
-  is not a footer slot and it renders no Save/Reset.
-- No second Save, no global Reset, no `busy` prop and no close interception. The
-  card refuses writes through its `onSave` guard while a probe or migration is in
-  flight; closing Settings drops drafts.
+- Status strip: text only, above the card footer: saved, unsaved count, invalid
+  count, saving, working (probe/load/test), or migrating-busy. It renders no
+  Save/Reset.
+- Footer: one Save button matching the host Save look; section-level Reset
+  buttons for the active tab sit beside it (the Historian effort reset and any
+  overridden section-header switch). The card refuses writes through its save
+  guard while a probe or migration is in flight; closing Settings drops drafts.
+- Key actions (`保存密钥`, `清除凭据`) and embedding action-row actions (`刷新`,
+  `测试连接`, build controls) use the Save button's fill and radius. `回滚到本地`
+  uses a red fill with white text and the same rounded shape. API-key inputs use
+  the same bordered input box as the host value fields.
 
 Embedding actions:
 
@@ -264,8 +276,8 @@ Embedding actions:
 - Load models requires a resolvable endpoint (saved or preset default); Test
   requires a saved model and a resolvable endpoint.
 - Neither Load models nor Test writes configuration: they read the saved profile
-  and never call the settings `mutate`. The host footer Save is the only writer of
-  field drafts.
+  and never call the settings `mutate`. The card's Save (and a key save that must
+  align a stale hidden reference) is the only writer of field drafts.
 - A disabled Load models or Test states its blocker in place, resolved by
   `embeddingBlockReason` in the order the reader can act: read-only, another remote
   operation running, migration paused, memory off, unresolvable endpoint, unsaved

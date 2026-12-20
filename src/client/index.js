@@ -137,7 +137,6 @@ window.__ModuleLoader__.load({
     } catch (error) {
       ui = {}
     }
-    const SettingsForm = typeof ui.SettingsForm === 'function' ? ui.SettingsForm : undefined
     const SettingsValueField = typeof ui.SettingsValueField === 'function' ? ui.SettingsValueField : undefined
     const Switch = typeof ui.Switch === 'function' ? ui.Switch : undefined
     /** The official dark tooltip bubble (side top, 200ms delay) — same skin as the context meter's. */
@@ -675,6 +674,10 @@ window.__ModuleLoader__.load({
     ]
 
     const SILICONFLOW_ENDPOINT = 'https://api.siliconflow.cn/v1'
+    const EMBEDDING_KEY_ENV_BY_PRESET = {
+      siliconflow: 'SILICONFLOW_API_KEY',
+      custom: 'OPENAI_API_KEY',
+    }
 
     /**
      * T37: the same normalisation `resolveEmbeddingConfig` applies — an empty or
@@ -683,6 +686,13 @@ window.__ModuleLoader__.load({
     function normalizeEmbeddingPreset(value) {
       const normalized = typeof value === 'string' ? value.trim().toLowerCase() : ''
       return normalized === '' || normalized === 'siliconflow' ? 'siliconflow' : 'custom'
+    }
+
+    /** The credential reference a preset reads from the host store. */
+    function embeddingKeyEnvForPreset(preset) {
+      return normalizeEmbeddingPreset(preset) === 'siliconflow'
+        ? EMBEDDING_KEY_ENV_BY_PRESET.siliconflow
+        : EMBEDDING_KEY_ENV_BY_PRESET.custom
     }
 
     /** Trim and drop a trailing slash or `/embeddings`, as the resolver does. */
@@ -771,6 +781,49 @@ window.__ModuleLoader__.load({
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
       columnGap: 12,
+    }
+
+    /** The host SettingsForm Save button's look, reused for card actions. */
+    const PRIMARY_BUTTON_STYLE = {
+      appearance: 'none',
+      border: '1px solid transparent',
+      borderRadius: 'var(--dsw-radius-md, 8px)',
+      padding: '5px 14px',
+      font: 'inherit',
+      fontSize: 13,
+      lineHeight: 1.5,
+      whiteSpace: 'nowrap',
+      background: 'var(--dsw-alias-label-primary)',
+      color: 'var(--dsw-alias-bg-layer-3)',
+    }
+
+    /** Destructive action: white text on the error fill. */
+    const DANGER_BUTTON_STYLE = {
+      ...PRIMARY_BUTTON_STYLE,
+      background: 'var(--dsw-alias-state-error-primary, #e5484d)',
+      color: '#fff',
+    }
+
+    function buttonStyleOf(disabled, danger) {
+      return {
+        ...(danger === true ? DANGER_BUTTON_STYLE : PRIMARY_BUTTON_STYLE),
+        opacity: disabled ? 0.4 : 1,
+        cursor: disabled ? 'default' : 'pointer',
+      }
+    }
+
+    /** Matches the host SettingsValueField input box. */
+    const FIELD_INPUT_STYLE = {
+      boxSizing: 'border-box',
+      height: 34,
+      padding: '0 12px',
+      border: '0.5px solid var(--dsw-alias-border-l4, rgba(127,127,127,.3))',
+      borderRadius: 'var(--dsw-radius-md, 8px)',
+      background: 'var(--dsw-alias-bg-layer-3, transparent)',
+      font: 'inherit',
+      fontSize: 13,
+      lineHeight: 1.5,
+      color: 'var(--dsw-alias-label-primary, inherit)',
     }
 
     /**
@@ -1135,7 +1188,7 @@ window.__ModuleLoader__.load({
       return keys
     }
 
-    /** The labels the shared SettingsForm shell renders. */
+    /** The labels the card's own form shell renders. */
     function formLabels(t) {
       return {
         unavailable: t('settings.form.unavailable'),
@@ -1591,6 +1644,9 @@ window.__ModuleLoader__.load({
           setModelPickerForced(false)
           setRevision((value) => value + 1)
         }
+        const discardRef = useRef(discard)
+        discardRef.current = discard
+        useEffect(() => () => { discardRef.current() }, [])
 
         /** The current view of one field: draft, effective value, override mark. */
         const view = (spec) => {
@@ -1645,6 +1701,7 @@ window.__ModuleLoader__.load({
         const endpointSpec = FIELDS.find((spec) => fieldKey(spec.path) === 'embedding.endpoint')
         const authSpec = FIELDS.find((spec) => fieldKey(spec.path) === 'embedding.authHeader')
         const presetText = presetSpec === undefined ? '' : view(presetSpec).text
+        const presetKeyEnv = embeddingKeyEnvForPreset(presetText)
         const savedEndpoint = endpointSpec === undefined
           ? '' : formatText(readPath(snapshot.value, endpointSpec.path))
         const savedAuthHeader = authSpec === undefined
@@ -1690,6 +1747,11 @@ window.__ModuleLoader__.load({
           setEmbeddingMessage('')
           setEmbeddingResultOk(false)
         }, [modelTarget])
+
+        useEffect(() => {
+          setEmbeddingKeyDraft('')
+          setEmbeddingKeyMessage('')
+        }, [presetKeyEnv])
 
         // Editing the model itself also invalidates the verdict. The list stays:
         // a model edit does not change which service it belongs to.
@@ -1773,7 +1835,16 @@ window.__ModuleLoader__.load({
               'aria-label': t(spec.labelKey),
               value: state.text,
               disabled: !shell.writable,
-              onChange: (event) => stage(fieldKey(spec.path), { clear: false, text: event.target.value }),
+              onChange: (event) => {
+                const next = event.target.value
+                stage(fieldKey(spec.path), { clear: false, text: next })
+                if (fieldKey(spec.path) === 'embedding.preset') {
+                  stage(fieldKey(['embedding', 'apiKeyEnv']), {
+                    clear: false,
+                    text: embeddingKeyEnvForPreset(next),
+                  })
+                }
+              },
               style: {
                 width: '100%',
                 maxWidth: 520,
@@ -1972,9 +2043,6 @@ window.__ModuleLoader__.load({
                 ? el('span', { key: 'customHint', style: { fontSize: 11, opacity: 0.6 } },
                   t('settings.effort.unknownHint'))
                 : null,
-              state.overridden
-                ? el('button', { key: 'reset', type: 'button', disabled, onClick: reset }, valueLabels.reset)
-                : null,
             ])
           }
           const textValue = effortView.mode === 'custom' ? effortView.value : ''
@@ -2072,13 +2140,22 @@ window.__ModuleLoader__.load({
               route.modelPath,
             ))
           }
+          // The key reference follows the preset. Normalise a legacy or
+          // hand-edited reference as part of any save while the remote path is
+          // active.
+          if (providerText === 'openai-compatible') {
+            const savedKeyEnv = formatText(readPath(snapshot.value, ['embedding', 'apiKeyEnv'])).trim()
+            if (!staged.has(fieldKey(['embedding', 'apiKeyEnv'])) && savedKeyEnv !== presetKeyEnv) {
+              ops.push({ op: 'set', path: ['embedding', 'apiKeyEnv'], value: presetKeyEnv })
+            }
+          }
           return { ops, blocked }
         }
 
         const save = () => {
           if (saving || !snapshot.writable) return Promise.resolve(false)
-          // The host footer cannot express a busy state. Refuse the write at
-          // the card boundary while a probe or migration owns the adapter.
+          // Save cannot express a busy state. Refuse the write at the card
+          // boundary while a probe or migration owns the adapter.
           if (embeddingBusy || (embeddingStatus !== null && typeof embeddingStatus === 'object'
             && embeddingStatus.state === 'remote-migrating')) {
             setEmbeddingResultOk(false)
@@ -2354,7 +2431,7 @@ window.__ModuleLoader__.load({
             type: 'button',
             disabled,
             onClick,
-            style: danger ? { borderColor: 'var(--dsw-alias-state-error-primary, #c33)', color: 'var(--dsw-alias-state-error-primary, #c33)' } : undefined,
+            style: buttonStyleOf(disabled, danger === true),
           }, label)
           const actionRow = []
           if (!actions.refresh.hidden) actionRow.push(button(
@@ -2468,14 +2545,36 @@ window.__ModuleLoader__.load({
         const renderSecretField = (spec) => {
           const id = 'mc-field-' + fieldKey(spec.path)
           const refSpec = FIELDS.find((candidate) => fieldKey(candidate.path) === 'embedding.apiKeyEnv')
+          const refKey = fieldKey(['embedding', 'apiKeyEnv'])
           const refValue = refSpec === undefined ? '' : view(refSpec).text.trim()
+          const remote = providerText === 'openai-compatible'
+          const targetRef = remote ? presetKeyEnv : savedApiKeyRef
+          const keySpec = remote && normalizeEmbeddingPreset(presetText) === 'siliconflow' && refSpec !== undefined
+            ? refSpec
+            : spec
+          const fieldLabel = t(keySpec.labelKey)
+          const fieldHint = t(keySpec.hintKey)
+          const refDirty = remote
+            ? (staged.has(refKey) && refValue !== savedApiKeyRef)
+              || (savedApiKeyRef !== targetRef && staged.size > 0)
+            : staged.has(refKey) && refValue !== savedApiKeyRef
+          const statusForRow = embeddingStatus !== null && typeof embeddingStatus === 'object'
+            && remote && formatText(embeddingStatus.keyEnv) !== targetRef
+            ? {
+              ...embeddingStatus,
+              keyEnv: targetRef,
+              keyPresent: false,
+              keySource: 'none',
+              keyEnvInvalid: false,
+            }
+            : embeddingStatus
           const row = embeddingKeyRowState({
-            savedRef: savedApiKeyRef,
-            refDirty: staged.has(fieldKey(['embedding', 'apiKeyEnv'])) && refValue !== savedApiKeyRef,
+            savedRef: targetRef,
+            refDirty,
             writable: shell.writable,
             credentialsAvailable: credentialsApi !== undefined && credentialsApi !== null
               && typeof credentialsApi.set === 'function' && typeof credentialsApi.unset === 'function',
-            status: embeddingStatus,
+            status: statusForRow,
             busy: embeddingKeyBusy,
           })
           const keyLabel = t(row.labelKey)
@@ -2484,13 +2583,22 @@ window.__ModuleLoader__.load({
           const source = row.source
           const refInvalid = row.savedRef !== '' && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(row.savedRef)
           const api = credentialsApi
+          const ensureKeyRef = () => {
+            if (!remote || savedApiKeyRef === row.savedRef) return Promise.resolve(true)
+            if (staged.size !== 0) return Promise.resolve(false)
+            stage(refKey, { clear: false, text: row.savedRef })
+            return save()
+          }
           const saveSecret = () => {
             if (!canWrite || embeddingKeyDraft.trim() === '' || api === undefined || api === null) return
             setEmbeddingKeyBusy(true)
             setEmbeddingKeyMessage('')
             // Start in a microtask: a synchronous adapter throw must still land
             // in the catch/finally path instead of leaving the buttons busy.
-            Promise.resolve().then(() => api.set(row.savedRef, embeddingKeyDraft.trim())).then((response) => {
+            Promise.resolve().then(ensureKeyRef).then((ready) => {
+              if (ready !== true) throw new Error('credential-rejected')
+              return api.set(row.savedRef, embeddingKeyDraft.trim())
+            }).then((response) => {
               if (response === null || typeof response !== 'object' || response.ok !== true) throw new Error('credential-rejected')
               setEmbeddingKeyDraft('')
               setEmbeddingKeyMessage(t('settings.embedding.keySaved'))
@@ -2529,6 +2637,7 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 disabled: !canWrite || embeddingKeyBusy,
                 onClick: clearSecret,
+                style: buttonStyleOf(!canWrite || embeddingKeyBusy, false),
               }, t('settings.embedding.keyClearStored')))
             } else if (source === 'literal') {
               compact.push(el('span', { key: 'literal', style: { fontSize: 11.5, opacity: 0.7 } },
@@ -2547,7 +2656,7 @@ window.__ModuleLoader__.load({
             key: id,
             style: { display: 'grid', gap: 6, margin: '8px 0' },
           }, [
-            el('label', { key: 'label', htmlFor: id, style: { fontSize: 12 } }, t(spec.labelKey)),
+            el('label', { key: 'label', htmlFor: id, style: { fontSize: 12 } }, fieldLabel),
             el('span', { key: 'state', style: { fontSize: 11.5, opacity: 0.75 } }, keyLabel),
             el('div', { key: 'row', style: { display: 'flex', gap: 6, flexWrap: 'wrap' } }, [
               el('input', {
@@ -2558,31 +2667,31 @@ window.__ModuleLoader__.load({
                 disabled: !canWrite,
                 autoComplete: 'new-password',
                 spellCheck: false,
-                'aria-label': t(spec.labelKey),
+                'aria-label': fieldLabel,
                 'aria-invalid': refInvalid ? 'true' : 'false',
                 placeholder: t('settings.embedding.keyPlaceholder'),
                 onChange: (event) => {
                   setEmbeddingKeyDraft(event.target.value)
                   setEmbeddingKeyMessage('')
                 },
-                style: { flex: '1 1 220px', minWidth: 0 },
+                style: { ...FIELD_INPUT_STYLE, flex: '1 1 220px', minWidth: 0 },
               }),
               el('button', {
                 key: 'save',
                 type: 'button',
                 disabled: !canWrite || embeddingKeyDraft.trim() === '',
                 onClick: saveSecret,
+                style: buttonStyleOf(!canWrite || embeddingKeyDraft.trim() === '', false),
               }, t('settings.embedding.keySave')),
-              source === 'credential'
-                ? el('button', {
-                  key: 'clear',
-                  type: 'button',
-                  disabled: !canWrite,
-                  onClick: clearSecret,
-                }, t('settings.embedding.keyClear'))
-                : null,
+              el('button', {
+                key: 'clear',
+                type: 'button',
+                disabled: !canWrite || source !== 'credential',
+                onClick: clearSecret,
+                style: buttonStyleOf(!canWrite || source !== 'credential', false),
+              }, t('settings.embedding.keyClear')),
             ]),
-            el('span', { key: 'hint', style: { fontSize: 11.5, opacity: 0.7 } }, t(spec.hintKey)),
+            el('span', { key: 'hint', style: { fontSize: 11.5, opacity: 0.7 } }, fieldHint),
             blocked === '' ? null : el('span', { key: 'blocked', style: { fontSize: 11.5, opacity: 0.7 } }, blocked),
             source === 'environment'
               ? el('span', { key: 'env-only', style: { fontSize: 11.5, opacity: 0.7 } }, t('settings.embedding.keyEnvOnly'))
@@ -2755,7 +2864,7 @@ window.__ModuleLoader__.load({
                 'aria-label': t(spec.labelKey),
                 onChange: (event) => stage(fieldKey(spec.path), { clear: false, bool: event.target.checked }),
               }),
-            state.overridden
+            state.overridden && inline !== true
               ? el('button', {
                 key: 'reset',
                 type: 'button',
@@ -2769,6 +2878,7 @@ window.__ModuleLoader__.load({
         const renderField = (spec) => {
           const state = view(spec)
           const id = 'mc-field-' + fieldKey(spec.path)
+          if (fieldKey(spec.path) === 'embedding.apiKeyEnv') return null
           if (spec.kind === 'secret') return renderSecretField(spec)
           if (fieldKey(spec.path) === 'embedding.model') return renderModelField(spec, state)
           if (spec.kind === 'boolean') return renderBooleanField(spec, state, false)
@@ -2983,6 +3093,74 @@ window.__ModuleLoader__.load({
           }, t('settings.embedding.discardDrafts')))
         }
 
+        /** Section clears shown beside Save instead of inside field rows. */
+        const activeFooterResets = () => {
+          const activeSection = sections.find((section) => section.id === activeTab)
+          if (activeSection === undefined) return []
+          const resets = []
+          const headerSpec = activeSection.common.find((spec) => spec.kind === 'boolean' && specVisible(spec))
+          if (headerSpec !== undefined && view(headerSpec).overridden) {
+            resets.push({
+              key: 'header-reset',
+              label: valueLabels.reset,
+              ariaLabel: valueLabels.reset + ' ' + t(headerSpec.labelKey),
+              onClick: () => stage(fieldKey(headerSpec.path), { clear: true }),
+            })
+          }
+          if (activeSection.id === 'historian' && effortSpec !== undefined
+            && effortOptions.kind === 'ready' && view(effortSpec).overridden) {
+            resets.push({
+              key: 'effort-reset',
+              label: valueLabels.reset,
+              ariaLabel: valueLabels.reset + ' ' + t(effortSpec.labelKey),
+              onClick: () => {
+                setEffortCustomOpen(false)
+                stage(fieldKey(effortSpec.path), { clear: true })
+              },
+            })
+          }
+          return resets
+        }
+
+        const renderFormFooter = () => {
+          const resets = activeFooterResets()
+          const saveDisabled = !shell.writable || !shell.dirty || shell.invalid || shell.saving
+          return el('div', {
+            key: 'mc-form-footer',
+            style: { display: 'flex', alignItems: 'center', gap: 8, paddingTop: 16, flexWrap: 'wrap' },
+          }, [
+            shell.failed
+              ? el('p', {
+                key: 'failed',
+                role: 'status',
+                style: {
+                  flex: '1 1 200px',
+                  minWidth: 0,
+                  margin: 0,
+                  fontSize: 12,
+                  lineHeight: 1.5,
+                  color: 'var(--dsw-alias-label-error, #e5484d)',
+                },
+              }, labels.saveFailed)
+              : null,
+            el('button', {
+              key: 'save',
+              type: 'button',
+              disabled: saveDisabled,
+              onClick: () => { void save() },
+              style: buttonStyleOf(saveDisabled, false),
+            }, shell.saving ? labels.saving : labels.save),
+            ...resets.map((reset) => el('button', {
+              key: reset.key,
+              type: 'button',
+              'aria-label': reset.ariaLabel,
+              disabled: !shell.writable,
+              onClick: reset.onClick,
+              style: buttonStyleOf(!shell.writable, false),
+            }, reset.label)),
+          ])
+        }
+
         const renderSection = (section) => {
           const selected = section.id === activeTab
           const headerSpec = section.common.find((spec) => spec.kind === 'boolean' && specVisible(spec))
@@ -3086,21 +3264,43 @@ window.__ModuleLoader__.load({
           ]))
         }
 
-        if (SettingsForm === undefined || SettingsValueField === undefined) {
+        if (SettingsValueField === undefined) {
           return el('div', { style: { fontSize: 12, padding: '8px 0' } }, t('settings.form.unavailable'))
         }
+        if (!shell.available) {
+          return el('p', {
+            role: 'status',
+            style: {
+              margin: '0 0 12px',
+              fontSize: 12,
+              lineHeight: 1.5,
+              color: 'var(--dsw-alias-label-tertiary)',
+            },
+          }, labels.unavailable)
+        }
 
-        return el(SettingsForm, {
-          labels,
-          state: shell,
-          onSave: save,
-          onDiscard: discard,
+        return el('div', {
+          key: 'mc-settings-form',
+          style: { display: 'flex', flexDirection: 'column' },
         }, [
+          !shell.writable
+            ? el('p', {
+              key: 'readonly',
+              role: 'status',
+              style: {
+                margin: '0 0 12px',
+                fontSize: 12,
+                lineHeight: 1.5,
+                color: 'var(--dsw-alias-label-tertiary)',
+              },
+            }, labels.readOnly)
+            : null,
           renderSummary(),
           renderTabs(),
           ...sections.map(renderSection),
           renderStatusStrip(),
           renderDiscardDrafts(),
+          renderFormFooter(),
           renderConfirm(),
         ])
       }
@@ -3655,10 +3855,10 @@ window.__ModuleLoader__.load({
         'settings.field.embedding.authHeader.hint': '多数服务使用 Authorization；Azure 可用 api-key。',
         'settings.field.embedding.model.label': '模型 ID',
         'settings.field.embedding.model.hint': '先点「加载模型」拉取服务商公布的模型 ID，再从这里选择；列表里没有的模型也可以直接填写。',
-        'settings.field.embedding.apiKeyEnv.label': 'API Key 环境变量',
-        'settings.field.embedding.apiKeyEnv.hint': '只写变量名，不写密钥值；留空表示未绑定凭据，SiliconFlow 预设仍会沿用 SILICONFLOW_API_KEY 环境变量。',
-        'settings.field.embedding.apiKey.label': 'API Key',
-        'settings.field.embedding.apiKey.hint': '只写不读，保存到宿主凭据库；不会写入配置文件。',
+        'settings.field.embedding.apiKeyEnv.label': 'SILICONFLOW_API_KEY',
+        'settings.field.embedding.apiKeyEnv.hint': '硅基流动预设使用的密钥；只写不读，保存到宿主凭据库，不会写入配置文件。',
+        'settings.field.embedding.apiKey.label': 'OPENAI_API_KEY',
+        'settings.field.embedding.apiKey.hint': '自定义预设使用的密钥；只写不读，保存到宿主凭据库，不会写入配置文件。',
         'settings.field.embedding.dimensions.label': '向量维度',
         'settings.field.embedding.dimensions.hint': '0 表示自动探测；只有服务支持 dimensions 参数时才填写覆盖值。',
         'settings.field.embedding.queryInstruction.label': '查询指令前缀',
@@ -3702,8 +3902,8 @@ window.__ModuleLoader__.load({
         'settings.embedding.keySaved': '密钥已保存到宿主凭据库。',
         'settings.embedding.keyCleared': '凭据已清除；环境变量回退仍可能生效。',
         'settings.embedding.keyError': '凭据保存失败，请重试。',
-        'settings.embedding.keySaveFirst': '先保存变量名，再录入密钥。',
-        'settings.embedding.keyRefRequired': '先填写并保存密钥变量名；端点不需要认证时可留空。',
+        'settings.embedding.keySaveFirst': '先保存服务预设，再录入密钥。',
+        'settings.embedding.keyRefRequired': '先选择服务预设，再录入密钥。',
         'settings.embedding.keyUnavailable': '宿主未提供凭据库，仍可使用环境变量。',
         'settings.embedding.keyInvalidRef': '密钥变量名格式不正确。',
         'settings.embedding.keyBusy': '正在保存…',
@@ -4027,10 +4227,10 @@ window.__ModuleLoader__.load({
         'settings.field.embedding.authHeader.hint': 'Most services use Authorization; Azure can use api-key.',
         'settings.field.embedding.model.label': 'Model ID',
         'settings.field.embedding.model.hint': 'Click Load models to fetch the provider\'s model IDs, then pick one here; a model the list does not include can be typed in directly.',
-        'settings.field.embedding.apiKeyEnv.label': 'API key environment variable',
-        'settings.field.embedding.apiKeyEnv.hint': 'Name only, never the value; leave empty to leave it unbound (the SiliconFlow preset still uses SILICONFLOW_API_KEY).',
-        'settings.field.embedding.apiKey.label': 'API key',
-        'settings.field.embedding.apiKey.hint': 'Write-only; stored in the host credential store, never in the profile file.',
+        'settings.field.embedding.apiKeyEnv.label': 'SILICONFLOW_API_KEY',
+        'settings.field.embedding.apiKeyEnv.hint': 'Key for the SiliconFlow preset; write-only and stored in the host credential store, never in the profile file.',
+        'settings.field.embedding.apiKey.label': 'OPENAI_API_KEY',
+        'settings.field.embedding.apiKey.hint': 'Key for the custom preset; write-only and stored in the host credential store, never in the profile file.',
         'settings.field.embedding.dimensions.label': 'Vector dimensions',
         'settings.field.embedding.dimensions.hint': '0 probes automatically; override only when the service supports the dimensions parameter.',
         'settings.field.embedding.queryInstruction.label': 'Query instruction',
@@ -4074,8 +4274,8 @@ window.__ModuleLoader__.load({
         'settings.embedding.keySaved': 'Key saved to the host credential store.',
         'settings.embedding.keyCleared': 'Credential cleared; the environment fallback may still apply.',
         'settings.embedding.keyError': 'Could not save the credential. Try again.',
-        'settings.embedding.keySaveFirst': 'Save the variable name before entering a key.',
-        'settings.embedding.keyRefRequired': 'Enter and save a key variable first; leave it empty for a no-auth endpoint.',
+        'settings.embedding.keySaveFirst': 'Save the provider preset before entering a key.',
+        'settings.embedding.keyRefRequired': 'Choose a provider preset before entering a key.',
         'settings.embedding.keyUnavailable': 'This host exposes no credential store; the environment variable still works.',
         'settings.embedding.keyInvalidRef': 'The key variable name is invalid.',
         'settings.embedding.keyBusy': 'Saving…',
@@ -5390,7 +5590,8 @@ window.__ModuleLoader__.load({
         embeddingNetworkFailure, embeddingModelTargetKey, embeddingDraftControls, embeddingBlockReason,
         EMBEDDING_BLOCK_KEYS,
         EMBEDDING_ERROR_KEYS, MANUAL_MODEL_VALUE,
-        normalizeEmbeddingPreset, normalizeEndpointText, embeddingPresetOwnsTransport, SILICONFLOW_ENDPOINT,
+        normalizeEmbeddingPreset, embeddingKeyEnvForPreset, normalizeEndpointText,
+        embeddingPresetOwnsTransport, SILICONFLOW_ENDPOINT,
         // The number/text formatters are the panel's display contract; the
         // node-side spec pins them so a formatting regression (the scope bug
         // that briefly unmounted the pill) cannot come back silently.
