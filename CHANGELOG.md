@@ -7,6 +7,14 @@
 原项目采用 MIT，Copyright (c) 2025 Ufuk Altinok。代码出处、被 vendored 的第三方文件与
 钉住的上游 revision 见 [NOTICE](NOTICE)；上游自身的变更历史请见上游仓库。
 
+## [Unreleased]
+
+### Changed
+
+- 适配 DSH `0.3.0-rc.3` 与 `0.3.0-rc.4`：开发依赖升级到 DSH `0.3.0-rc.4`、
+  `@deepseek-ai/cordis` 4.2.1 与 `@deepseek-ai/schemastery` 3.20.1；`engines.dsh` 保持
+  `^0.3.0-rc.2`，同时覆盖 `0.3.0-rc.2`、`0.3.0-rc.3` 与 `0.3.0-rc.4`。运行时行为不变。
+
 ## [0.18.15] - 2026-11-29
 
 ### Fixed

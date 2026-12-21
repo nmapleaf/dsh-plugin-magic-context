@@ -16,7 +16,7 @@ when it needs it again.
 ## Install
 
 Requires Node ≥ 22.19. `engines.dsh` accepts [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
-`^0.3.0-rc.2`.
+`^0.3.0-rc.2`, covering `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`.
 The settings page and telemetry badge need the Web or desktop UI. For dsh-go, see [Android](#android).
 
 ```bash

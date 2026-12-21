@@ -15,7 +15,7 @@
 ## 安装
 
 需要 Node ≥ 22.19。`engines.dsh` 接受 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
-`^0.3.0-rc.2`。
+`^0.3.0-rc.2`，覆盖 `0.3.0-rc.2`、`0.3.0-rc.3` 与 `0.3.0-rc.4`。
 设置页和遥测徽标需要 Web 或桌面界面；dsh-go 用户见 [Android](#android)。
 
 ```bash
