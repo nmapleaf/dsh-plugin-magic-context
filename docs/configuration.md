@@ -75,8 +75,8 @@ API Key 在同一个分区录入。字段只写不读，值存进宿主凭据库
 ## Android 上的配置
 
 如果 dsh-go 的插件市场里还没有你要的版本，不必等目录更新：在 App 的本机终端执行
-`dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.17/nmapleaf-dsh-magic-context-0.18.17.tgz`，
-然后重启引擎。本仓库通过 GitHub Releases 分发 tarball，其他版本的下载地址把 `0.18.17` 换成对应版本号。
+`dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.18/nmapleaf-dsh-magic-context-0.18.18.tgz`，
+然后重启引擎。本仓库通过 GitHub Releases 分发 tarball，其他版本的下载地址把 `0.18.18` 换成对应版本号。
 
 **建议在网页版配置。** 如果魔法上下文装在手机本机引擎里，打开 dsh-go 的
 **设置 → 界面 → 打开网页版**，进入 DSH 网页版的**设置 → Magic Context**。保存后可以回到原生界面。

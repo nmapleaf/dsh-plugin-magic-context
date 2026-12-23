@@ -15,18 +15,18 @@
 ## 安装
 
 需要 Node ≥ 22.19。`engines.dsh` 接受 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
-`^0.3.0-rc.2`，覆盖 `0.3.0-rc.2`、`0.3.0-rc.3` 与 `0.3.0-rc.4`。
+`^0.3.0-rc.2`，覆盖 `0.3.0-rc.2`、`0.3.0-rc.3`、`0.3.0-rc.4` 与 `0.3.0-rc.5`。
 设置页和遥测徽标需要 Web 或桌面界面；dsh-go 用户见 [Android](#android)。
 
 ```bash
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.17/nmapleaf-dsh-magic-context-0.18.17.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.18/nmapleaf-dsh-magic-context-0.18.18.tgz
 ```
 
 桌面应用用自带的 CLI，并指定 `--profile desktop`。使用自定义 profile 时换成对应的名字。
 包内已有构建产物；安装后重启 profile，开了热重载（HMR）则不用重启。
 
 包由本仓库的 [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases) 以
-`nmapleaf-dsh-magic-context-<version>.tgz` 分发；安装其他版本时，把上面 URL 中的两处 `0.18.17`
+`nmapleaf-dsh-magic-context-<version>.tgz` 分发；安装其他版本时，把上面 URL 中的两处 `0.18.18`
 都换成对应版本号。
 
 **从旧包迁移？** 如果同一 profile 装了 `@elvisw/dsh-magic-context`、
@@ -114,7 +114,7 @@ node "<profile>/node_modules/@nmapleaf/dsh-magic-context/tools/migrate-profile-p
 找不到所需版本时，在 App 的本机终端安装本仓库的 release tarball，然后重启引擎：
 
 ```bash
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.17/nmapleaf-dsh-magic-context-0.18.17.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.18/nmapleaf-dsh-magic-context-0.18.18.tgz
 ```
 
 其他版本的 tarball 地址可在 [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases)

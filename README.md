@@ -16,18 +16,18 @@ when it needs it again.
 ## Install
 
 Requires Node ≥ 22.19. `engines.dsh` accepts [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
-`^0.3.0-rc.2`, covering `0.3.0-rc.2`, `0.3.0-rc.3` and `0.3.0-rc.4`.
+`^0.3.0-rc.2`, covering `0.3.0-rc.2`, `0.3.0-rc.3`, `0.3.0-rc.4` and `0.3.0-rc.5`.
 The settings page and telemetry badge need the Web or desktop UI. For dsh-go, see [Android](#android).
 
 ```bash
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.17/nmapleaf-dsh-magic-context-0.18.17.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.18/nmapleaf-dsh-magic-context-0.18.18.tgz
 ```
 
 For the desktop app, use its bundled CLI and `--profile desktop`. Substitute your profile name if
 you use a custom one. The package is prebuilt; restart the profile unless hot reload (HMR) is enabled.
 
 The package is distributed from this repository's [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases)
-as `nmapleaf-dsh-magic-context-<version>.tgz`. Replace `0.18.17` in both places in the URL to install another
+as `nmapleaf-dsh-magic-context-<version>.tgz`. Replace `0.18.18` in both places in the URL to install another
 release.
 
 **Upgrading from an older package?** Remove `@elvisw/dsh-magic-context`,
@@ -129,7 +129,7 @@ does not list this fork or the version you want is missing, use the app's local 
 the release tarball from this repository, then restart the engine:
 
 ```bash
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.17/nmapleaf-dsh-magic-context-0.18.17.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.18.18/nmapleaf-dsh-magic-context-0.18.18.tgz
 ```
 
 Use the [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases) page to find another
