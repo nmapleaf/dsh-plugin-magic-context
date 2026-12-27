@@ -41,7 +41,7 @@ export const DSH_EVENTS = {
   preStep: 'agent/pre-step',
   postToolExecute: 'tools/post-execute',
   sessionEvent: 'session/event',
-  requestError: 'agent/request-error',
+  requestFinish: 'agent/request-finish',
 } as const
 
 /** Narrowed pre-step payload (upstream: runtime-types.ts:320). */
@@ -761,4 +761,3 @@ export function replaceSurfaceRange(
 export function syntheticNodeId(prefix: string): string {
   return `${prefix}-${randomUUID()}`
 }
-

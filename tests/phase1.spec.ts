@@ -128,7 +128,7 @@ describe('magic-context dsh adapter (phase 1: management loop)', () => {
         return [{ type: 'text', text: `echo:${args.text}` }]
       },
     }))
-    const agent = await ctx.agentLoop.create(SessionId('mc-p1-1'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: SessionId('mc-p1-1'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     const sessionId = agent.session.id
 
     try {
@@ -214,7 +214,7 @@ describe('magic-context dsh adapter (phase 1: management loop)', () => {
         return [{ type: 'text', text: `echo:${args.text}` }]
       },
     }))
-    const agent = await ctx.agentLoop.create(SessionId('mc-p1-2'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: SessionId('mc-p1-2'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
 
     try {
       send(agent, 'generate three outputs')
@@ -283,7 +283,7 @@ describe('magic-context dsh adapter (phase 1: management loop)', () => {
         return [{ type: 'text', text: `echo:${args.text}` }]
       },
     }))
-    const agent = await ctx.agentLoop.create(SessionId('mc-p1-3'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: SessionId('mc-p1-3'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
 
     try {
       send(agent, 'hello world')

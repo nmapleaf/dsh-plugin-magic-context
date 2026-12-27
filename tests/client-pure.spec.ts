@@ -678,7 +678,7 @@ describe('createModelCatalog — the verify-pin picker source', () => {
       },
     }
     api.__diagnostics.attachModelCatalog(injectCtx, catalog)
-    expect([...callbacks.keys()]).toEqual(['remote,remote.models', 'remote,remote.session'])
+    expect([...callbacks.keys()]).toEqual(['remote,remote:models', 'remote,remote:session'])
     const called: string[] = []
     const makeContext = (allowed: string[], remoteApi: Record<string, unknown>) => {
       const remote = new Proxy(remoteApi, {
@@ -695,13 +695,13 @@ describe('createModelCatalog — the verify-pin picker source', () => {
         on: () => () => {},
       }
     }
-    callbacks.get('remote,remote.models')!(makeContext(['models'], {
+    callbacks.get('remote,remote:models')!(makeContext(['models'], {
       models: { catalog: () => { called.push('models'); return Promise.resolve({ ok: true, value: { groups: [] } }) } },
       $on: () => () => {},
     }))
     await settle()
     expect(called).toEqual(['models'])
-    callbacks.get('remote,remote.session')!(makeContext(['session'], {
+    callbacks.get('remote,remote:session')!(makeContext(['session'], {
       session: { modelCatalog: () => { called.push('session'); return Promise.resolve({ ok: true, value: { groups: [] } }) } },
       $on: () => () => {},
     }))

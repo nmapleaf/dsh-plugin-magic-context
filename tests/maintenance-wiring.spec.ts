@@ -120,11 +120,11 @@ async function boot(options: {
     memory: { dbPath: options.memoryDbPath, ...options.memoryOverrides },
     ...maintenance,
   })
-  const agent = await ctx.agentLoop.create(
-    SessionId(`mc-maint-${String(Date.now())}`),
-    { provider: 'mock', model: 'mock' },
-    { cwd: options.cwd },
-  )
+  const agent = (await ctx.agents.create({
+    sessionId: SessionId(`mc-maint-${String(Date.now())}`),
+    agentOptions: { provider: 'mock', model: 'mock' },
+    meta: { cwd: options.cwd },
+  })).agent
   return { ctx, agent, dataDir, journalPath: join(dataDir, 'dsh-magic-context.db') }
 }
 
@@ -306,7 +306,7 @@ describe('maintenance sweep wiring (real plugin, fake clock)', () => {
 
   /**
    * The quota hold, end to end on the real wiring. `route-health.spec.ts` proves
-   * the arithmetic; this proves the CHAIN: real traffic's `agent/request-error`
+   * the arithmetic; this proves the CHAIN: real traffic's `agent/request-finish`
    * reaches the observation, the observation suppresses the tick's LLM steps,
    * and the lane re-opens by itself once the hold expires. Until now only the
    * arithmetic and the reporting side had tests — the wiring between them is
@@ -343,8 +343,11 @@ describe('maintenance sweep wiring (real plugin, fake clock)', () => {
       // Real traffic reports the route exhausted. This event is the ONLY way an
       // observation enters, so feeding it here is what makes the test live.
       await ctx.waterfall(
-        'agent/request-error',
-        { provider: 'mock', failure: { code: 'QUOTA', message: 'insufficient quota' } },
+        'agent/request-finish',
+        {
+          config: { provider: 'mock' },
+          reason: { kind: 'error', failure: { code: 'QUOTA', message: 'insufficient quota' } },
+        },
         async () => ({ kind: 'passthrough' }),
       )
 

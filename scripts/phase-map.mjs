@@ -61,6 +61,7 @@ const PHASE_BASE = [
   'tests/publish-pairing.spec.ts',
   'tests/recomp.spec.ts',
   'tests/reduce-guidance.spec.ts',
+  'tests/request-finish-max-tokens.spec.ts',
   'tests/search-hint-carrier.spec.ts',
   'tests/search-hint.spec.ts',
   'tests/session-notice.spec.ts',

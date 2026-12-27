@@ -122,10 +122,14 @@ interface PostToolExecuteResult {
   readonly content?: readonly ContentBlock[]
 }
 
-/** `agent/request-error` — the overflow path and the quota feed read it. */
-interface RequestErrorPayload {
-  readonly failure: { readonly code: string; readonly message?: string }
-  readonly provider?: string
+/** `agent/request-finish` — the overflow/lowered-cap path and the quota feed read it. */
+interface RequestFinishPayload {
+  readonly reason: {
+    readonly kind: string
+    readonly failure?: { readonly code: string; readonly message?: string }
+    readonly maxTokens?: number
+  }
+  readonly config?: { readonly provider?: string }
   readonly signal: { readonly aborted: boolean }
   readonly agent: { readonly session: Session }
 }
@@ -441,7 +445,7 @@ export async function apply(ctx: Context, config: MagicContextDshConfig = {}): P
   const searchHints = new SearchHintTracker()
 
   // The main conversation's latest route (last-seen-wins across sessions) and
-  // the volatile per-provider quota observations fed from `agent/request-error`.
+  // the volatile per-provider quota observations fed from `agent/request-finish`.
   // The maintenance lane follows the route when unpinned, and skips its LLM
   // steps while the route's latest observation is an exhausted quota — the
   // signal is owned by real traffic and never persisted, so an externally
@@ -502,15 +506,17 @@ export async function apply(ctx: Context, config: MagicContextDshConfig = {}): P
     }
   })
 
-  // ── Emergency reclaim + retry on provider-confirmed overflow ──────────────
-  on(DSH_EVENTS.requestError, async (payload: RequestErrorPayload, next: () => Promise<WaterfallDecision>) => {
+  // ── Emergency reclaim + retry on overflow or a lowered output cap ─────────
+  on(DSH_EVENTS.requestFinish, async (payload: RequestFinishPayload, next: () => Promise<WaterfallDecision>) => {
     // Route-health feed, best-effort by design: these reads sit BEFORE the
     // band try/catch below, so a drifted payload shape would throw into the
-    // host's request-error waterfall. An exhausted-quota wording for a known
+    // host's request-finish waterfall. An exhausted-quota wording for a known
     // provider arms the maintenance lane's skip; anything else is ignored.
+    const reason = payload?.reason
+    const failed = reason?.kind === 'error' || reason?.kind === 'aborted'
+    const failure = failed ? reason?.failure : undefined
     try {
-      const provider = payload?.provider
-      const failure = payload?.failure
+      const provider = payload?.config?.provider
       if (typeof provider === 'string' && provider.length > 0 && failure !== undefined) {
         const detail = `${failure.code ?? ''} ${failure.message ?? ''}`
         if (isQuotaExhaustedDetail(detail)) routeHealth.observeQuotaFailure(provider, Date.now())
@@ -519,10 +525,22 @@ export async function apply(ctx: Context, config: MagicContextDshConfig = {}): P
       ctx.logger.warn(`magic-context: route-health feed failed: ${errText(feedError)}`)
     }
     // Shape-tolerant guard: these reads sit BEFORE the band try/catch below, so
-    // a drifted payload shape would throw into the host's request-error
+    // a drifted payload shape would throw into the host's request-finish
     // waterfall. Degrade to pass-through instead — the emergency lane simply
     // stays idle, and the doctor heartbeat is what surfaces the drift.
-    if (payload?.failure?.code !== CONTEXT_WINDOW_EXCEEDED_CODE || payload?.signal?.aborted) return next()
+    // A reply cut at a cap the runtime lowered (`maxTokens`) is the compaction
+    // owner's overflow signal (DSH 0.4.0); a plain cap hit (no `maxTokens`) is
+    // a normal truncated reply. Only the adapter that owns `ctx.compaction`
+    // handles the lowered-cap case.
+    const overflowed = failure?.code === CONTEXT_WINDOW_EXCEEDED_CODE
+    const loweredCap = reason?.kind === 'max-tokens'
+      && reason.maxTokens !== undefined
+      && engineHandle !== undefined
+    if ((!overflowed && !loweredCap) || payload?.signal?.aborted) return next()
+    const trigger = overflowed ? 'context-window-exceeded' : 'max-tokens-lowered-cap'
+    const cause = overflowed
+      ? 'provider rejected the request as too long'
+      : 'the output cap was lowered to fit the context'
     const session = payload.agent?.session
     const sessionId = session?.id
     if (session === undefined || sessionId === undefined) return next()
@@ -575,10 +593,10 @@ export async function apply(ctx: Context, config: MagicContextDshConfig = {}): P
         }
       }
       if (publishedIds.length > 0) {
-        journal?.warn('force-path', `provider rejected the request as too long; landed ${String(publishedIds.length)} ready compartment(s) before the drop lane`, {
+        journal?.warn('force-path', `${cause}; landed ${String(publishedIds.length)} ready compartment(s) before the drop lane`, {
           tier: 'publish',
           published: publishedIds,
-          reason: 'context-window-exceeded',
+          reason: trigger,
           generationBefore: before,
           generationAfter: session.surface.replaceGeneration,
         }, sessionId)
@@ -591,10 +609,10 @@ export async function apply(ctx: Context, config: MagicContextDshConfig = {}): P
       // lets the drop lane refuse a reclaim that cannot fit the request.
       const reclaim = reclaimForEmergency(
         session, nodes, policy, context.contextWindow, surfaceTokens(session))
-      journal?.warn('emergency-reclaim', `provider rejected the request as too long; dropped ${String(reclaim.dropped.length)} tool output(s)`, {
+      journal?.warn('emergency-reclaim', `${cause}; dropped ${String(reclaim.dropped.length)} tool output(s)`, {
         dropped: reclaim.dropped.length,
         protected: reclaim.protectedCount,
-        reason: 'context-window-exceeded',
+        reason: trigger,
         tier: reclaim.skipped === 'cannot-fit'
           ? 'skipped-cannot-fit'
           : reclaim.dropped.length > 0 ? 'drop' : publishedIds.length > 0 ? 'publish-only' : 'none',
@@ -610,12 +628,12 @@ export async function apply(ctx: Context, config: MagicContextDshConfig = {}): P
         retried: session.surface.replaceGeneration > before,
       }, sessionId)
       ctx.logger.warn(
-        `magic-context: overflow reclaim landed ${String(publishedIds.length)} compartment(s), dropped ${String(reclaim.dropped.length)} tool outputs `
-          + `(${String(reclaim.protectedCount)} protected) after a context-overflow rejection`,
+        `magic-context: reclaim landed ${String(publishedIds.length)} compartment(s), dropped ${String(reclaim.dropped.length)} tool outputs `
+          + `(${String(reclaim.protectedCount)} protected): ${cause}`,
       )
     } catch (error) {
       const detail = errText(error)
-      journal?.error('error', `emergency reclaim failed: ${detail}`, { scope: 'request-error', detail }, sessionId)
+      journal?.error('error', `emergency reclaim failed: ${detail}`, { scope: 'request-finish', detail }, sessionId)
       ctx.logger.warn(
         `magic-context: emergency reclaim failed: ${detail}`,
       )

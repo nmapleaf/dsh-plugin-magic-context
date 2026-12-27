@@ -1446,10 +1446,10 @@ window.__ModuleLoader__.load({
      * the catalog itself prefers the new models namespace over the old one.
      */
     function attachModelCatalog(ctx, catalog) {
-      ctx.inject(['remote', 'remote.models'], (remoteCtx) => {
+      ctx.inject(['remote', 'remote:models'], (remoteCtx) => {
         catalog.attach(remoteCtx, remoteCtx.remote.models)
       })
-      ctx.inject(['remote', 'remote.session'], (remoteCtx) => {
+      ctx.inject(['remote', 'remote:session'], (remoteCtx) => {
         catalog.attach(remoteCtx, remoteCtx.remote.session)
       })
     }
@@ -5531,7 +5531,7 @@ window.__ModuleLoader__.load({
       // `remote.credentials` is optional; keep the card mounted when it is
       // absent and let the secret row explain the environment fallback.
       let credentialsApi
-      ctx.inject(['remote', 'remote.credentials'], (remoteCtx) => {
+      ctx.inject(['remote', 'remote:credentials'], (remoteCtx) => {
         try {
           credentialsApi = remoteCtx.remote.credentials
         } catch {

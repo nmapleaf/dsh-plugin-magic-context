@@ -60,7 +60,7 @@
    注释带 MC 依据（`file:line`）。禁止发明语义——曾收回 ctx_note 别名、tail_hygiene
    通知化两个发明。
 3. **仅宿主接缝替换**：DSH 没有 MC 的请求前注入点，唯一架构性替换是 `preStep` 时序
-   与 `requestError` 瀑布（见 §3.1）。每处偏差有注释。
+   与 `requestFinish` 瀑布（见 §3.1）。每处偏差有注释。
 
 ## 3. DSH 接缝清单（DSH 升级最先坏的地方）
 
@@ -69,7 +69,7 @@
   m[0]/m[1]/`<memory-updates>` 并做压力决策。MC 对应 `m0_compose.rs` 的请求前组装。
 - **postToolExecute**：工具结果落地时打 §N§ 标签（fail-open；曾在 hmr 重挂载竞态中
   抛 `database is not open`，已包 try/catch）。
-- **requestError**：`CONTEXT_WINDOW_EXCEEDED` 失败后的应急回收 + 重试
+- **requestFinish**（`agent/request-finish`，DSH 0.4.0 起取代 `agent/request-error`）：`CONTEXT_WINDOW_EXCEEDED` 失败后的应急回收 + 重试
   （`dsh/emergency.ts`；窗口=clamp(上下文×5%, 8k, 64k)，工具分层 T1/T2/T3，
   MC `selection.rs:1185` + `emergency-drop.ts:54-55`）。
 
@@ -138,7 +138,7 @@ git -C <上游 checkout> log v0.45.0..<NEW> --oneline -- \
 
 1. **MC 侧**：§4 的 diff 命令 → 逐条核对到插件源文件；schema >94 时改
    `MEMORY_SCHEMA_MAX_VERSION` 并核对迁移。
-2. **DSH 侧**：§3 逐条冒烟——preStep 注入、postToolExecute 打标、requestError 应急、
+2. **DSH 侧**：§3 逐条冒烟——preStep 注入、postToolExecute 打标、requestFinish 应急、
    `ctx.llm` 流、client 座位。
 3. **回归（一条命令）**：
    ```powershell

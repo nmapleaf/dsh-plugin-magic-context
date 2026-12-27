@@ -7,6 +7,18 @@
 原项目采用 MIT，Copyright (c) 2025 Ufuk Altinok。代码出处、被 vendored 的第三方文件与
 钉住的上游 revision 见 [NOTICE](NOTICE)；上游自身的变更历史请见上游仓库。
 
+## [0.19.0] - 2026-12-27
+
+### Changed
+
+- 适配 DSH `0.4.0-rc.1`：`engines.dsh` 改为 `^0.4.0-rc.1`，不再支持 0.3.x；开发依赖升级到 DSH `0.4.0-rc.1`、`@deepseek-ai/cordis` 4.3.0 与 `@deepseek-ai/schemastery` 3.21.0。
+- 应急回收与配额观测改监听 `agent/request-finish`，按结束原因读取失败信息（`agent/request-error` 已移除）。
+- 客户端注入的 Cordis 关联服务键改用 `remote:models`、`remote:session` 与 `remote:credentials`。
+
+### Fixed
+
+- 接管压缩引擎时，`agent/request-finish` 的 `max-tokens` 若带有 `maxTokens`（宿主因上下文空间不足下调输出上限），会按溢出执行应急回收并重试；普通输出达到上限仍原样放行。
+
 ## [0.18.18] - 2026-12-23
 
 ### Changed
