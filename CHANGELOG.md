@@ -14,6 +14,7 @@
 - 适配 DSH `0.4.0-rc.1`：`engines.dsh` 改为 `^0.4.0-rc.1`，不再支持 0.3.x；开发依赖升级到 DSH `0.4.0-rc.1`、`@deepseek-ai/cordis` 4.3.0 与 `@deepseek-ai/schemastery` 3.21.0。
 - 应急回收与配额观测改监听 `agent/request-finish`，按结束原因读取失败信息（`agent/request-error` 已移除）。
 - 客户端注入的 Cordis 关联服务键改用 `remote:models`、`remote:session` 与 `remote:credentials`。
+- 包名改为 `dsh-plugin-magic-context`（去掉 `@nmapleaf` scope）；Release tarball 更名为 `dsh-plugin-magic-context-<version>.tgz`，客户端模块 id、安装与迁移脚本及文档同步更新。
 
 ### Fixed
 
