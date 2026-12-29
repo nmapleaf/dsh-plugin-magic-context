@@ -1,6 +1,6 @@
 # 独立包名与发布
 
-> Status: current — updated for the 0.19.0 release.
+> Status: current — updated for the 0.19.1 release.
 > Scope: package rename, user migration, and release procedure.
 
 本仓库的包名演进：
@@ -20,7 +20,7 @@
 dsh plugin --profile web remove @elvisw/dsh-magic-context
 dsh plugin --profile web remove @elvisw/dsh-plugin-magic-context
 dsh plugin --profile web remove dsh-plugin-magic-context
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/nmapleaf-dsh-magic-context-0.19.0.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.1/nmapleaf-dsh-magic-context-0.19.1.tgz
 ```
 
 从旧包升级还必须迁移 profile patch 的 `name` 行。loader 同时匹配 `id` 与 `name`，旧行不会自动改写；
@@ -62,14 +62,14 @@ node "<profile>/node_modules/@nmapleaf/dsh-magic-context/tools/migrate-profile-p
 4. 打无 `v` 前缀的版本 tag 并推送，例如：
 
    ```bash
-   git tag 0.19.0
-   git push origin 0.19.0
+   git tag 0.19.1
+   git push origin 0.19.1
    ```
 
 5. 创建 GitHub Release 并上传 tarball：
 
    ```bash
-   gh release create 0.19.0 dist/nmapleaf-dsh-magic-context-0.19.0.tgz --title v0.19.0 --notes "..."
+   gh release create 0.19.1 dist/nmapleaf-dsh-magic-context-0.19.1.tgz --title v0.19.1 --notes "..."
    ```
 
 `.github/workflows/release.yml` 只监听 `v*` tag 并尝试 npm publish；本仓库的 GitHub Release 使用无前缀

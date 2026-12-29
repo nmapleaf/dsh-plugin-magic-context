@@ -7,11 +7,17 @@
 原项目采用 MIT，Copyright (c) 2025 Ufuk Altinok。代码出处、被 vendored 的第三方文件与
 钉住的上游 revision 见 [NOTICE](NOTICE)；上游自身的变更历史请见上游仓库。
 
-## [Unreleased]
+## [0.19.1] - 2026-12-29
 
 ### Changed
 
+- 包名恢复为 `@nmapleaf/dsh-magic-context`，tarball 名称恢复为 `nmapleaf-dsh-magic-context-<version>.tgz`；客户端模块 id、安装与迁移脚本及文档同步更新。
 - 移植上游 Magic Context v0.49.181 的首批低成本改进：`ctx_reduce` 指导语改为每轮最多一次、放在最后一次工具调用批次，并更新 gentle 提醒与工具描述；显式记忆搜索为 2–8 字 CJK 短词增加字面量兜底（最多 4 个词，仅显式搜索，自动搜索提示不变）；journal 写入与镜像按上游规则脱敏秘密值，保留 token/计数等诊断数字。
+
+### Fixed
+
+- 修复 `ctx_memory` 搜索的 `from`/`to` 日期参数按 UTC 解析导致本地日期偏移的问题；仅日期输入现在按本地日历日解析，结束日期取本地当天末尾。
+- 修复账号信息不可用时，journal 启动日志在脱敏路径抛错导致插件加载失败的问题。
 
 ## [0.19.0] - 2026-12-27
 
