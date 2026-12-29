@@ -7,9 +7,9 @@
 
 - `0.12.0`–`0.12.3`：`@elvisw/dsh-plugin-magic-context`
 - `0.13.0`–`0.18.x`：`@elvisw/dsh-magic-context`、`@nmapleaf/dsh-magic-context`
-- `0.19.0` 起：`dsh-plugin-magic-context`（无 scope）
+- `0.19.0` 起：`@nmapleaf/dsh-magic-context`（0.19.0 曾短暂改为无 scope 的 `dsh-plugin-magic-context`，现已改回）
 
-本仓库 fork 自 [`wk544863858/dsh-plugin-magic-context`](https://github.com/wk544863858/dsh-plugin-magic-context)。npm 上的 `dsh-plugin-magic-context` 属于上游维护者，与本仓库的发布无关；本仓库通过 GitHub Releases 分发预构建 tarball（`dsh-plugin-magic-context-<version>.tgz`），不向 npm 发布该名称。
+本仓库 fork 自 [`wk544863858/dsh-plugin-magic-context`](https://github.com/wk544863858/dsh-plugin-magic-context)。npm 上的 `dsh-plugin-magic-context` 属于上游维护者，与本仓库的发布无关；本仓库通过 GitHub Releases 分发预构建 tarball（`nmapleaf-dsh-magic-context-<version>.tgz`），不向 npm 发布该名称。
 
 ## 用户迁移
 
@@ -17,11 +17,10 @@
 不会拒绝重复 row id，而是保留一条并可能隐藏重复设置行，结果是静默错配。安装新包前先移除旧包与上游同名包：
 
 ```bash
-dsh plugin --profile web remove @nmapleaf/dsh-magic-context
 dsh plugin --profile web remove @elvisw/dsh-magic-context
 dsh plugin --profile web remove @elvisw/dsh-plugin-magic-context
 dsh plugin --profile web remove dsh-plugin-magic-context
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/dsh-plugin-magic-context-0.19.0.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/nmapleaf-dsh-magic-context-0.19.0.tgz
 ```
 
 从旧包升级还必须迁移 profile patch 的 `name` 行。loader 同时匹配 `id` 与 `name`，旧行不会自动改写；
@@ -29,12 +28,12 @@ dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-contex
 `tools/migrate-profile-package-name.mjs`，在安装目录或 hand-out 的 `tools/` 下：
 
 ```bash
-node "<profile>/node_modules/dsh-plugin-magic-context/tools/migrate-profile-package-name.mjs" --patch "<profile>/cordis.patch.yml"
+node "<profile>/node_modules/@nmapleaf/dsh-magic-context/tools/migrate-profile-package-name.mjs" --patch "<profile>/cordis.patch.yml"
 ```
 
 `--patch` 是必填；同一脚本也可用于 `%DSH_HOME%\cordis.patch.yml` 和 overlay 的 `cordis.patch.yml`。
-脚本只改目标 id 行的 `name`，把 `@nmapleaf/dsh-magic-context`、`@elvisw/dsh-magic-context`、
-`@elvisw/dsh-plugin-magic-context` 改写为 `dsh-plugin-magic-context`，保留 `config`/`dataDir`/`disabled`/注释/CRLF，
+脚本只改目标 id 行的 `name`，把 `dsh-plugin-magic-context`、`@elvisw/dsh-magic-context`、
+`@elvisw/dsh-plugin-magic-context` 改写为 `@nmapleaf/dsh-magic-context`，保留 `config`/`dataDir`/`disabled`/注释/CRLF，
 修改前写时间戳备份，第二次运行报 already migrated。
 
 插件数据目录仍是 `~/.local/share/cortexkit/magic-context-dsh-poc/`，settings namespace 仍是
@@ -42,10 +41,10 @@ node "<profile>/node_modules/dsh-plugin-magic-context/tools/migrate-profile-pack
 
 ## 包名与安装脚本
 
-- 当前包名：`dsh-plugin-magic-context`
-- tarball 文件名：`dsh-plugin-magic-context-<version>.tgz`
+- 当前包名：`@nmapleaf/dsh-magic-context`
+- tarball 文件名：`nmapleaf-dsh-magic-context-<version>.tgz`
 - `tools/install-magic-context.bat` 用 `PKG` 做 `dsh plugin add/remove` 的 specifier，用 `TGZ_PREFIX`
-  查找 tarball；两者都等于当前包名，旧包移除列表覆盖上述 scoped 包名。
+  查找 tarball；scoped 包名的 `PKG` 是 `@nmapleaf/dsh-magic-context`，`TGZ_PREFIX` 是 `nmapleaf-dsh-magic-context`，旧包移除列表覆盖上述 scoped 与无 scope 包名。
 - Desktop 应用请用其自带命令运行时管理 `desktop` profile；npm CLI 的示例统一使用 `--profile web`。
 
 ## 发布步骤（GitHub Release）
@@ -58,7 +57,7 @@ node "<profile>/node_modules/dsh-plugin-magic-context/tools/migrate-profile-pack
    npm run pack:dist -- --out dist
    ```
 
-   产物是 `dist/dsh-plugin-magic-context-<version>.tgz`。
+   产物是 `dist/nmapleaf-dsh-magic-context-<version>.tgz`。
 3. 提交并推送 `main`。
 4. 打无 `v` 前缀的版本 tag 并推送，例如：
 
@@ -70,7 +69,7 @@ node "<profile>/node_modules/dsh-plugin-magic-context/tools/migrate-profile-pack
 5. 创建 GitHub Release 并上传 tarball：
 
    ```bash
-   gh release create 0.19.0 dist/dsh-plugin-magic-context-0.19.0.tgz --title v0.19.0 --notes "..."
+   gh release create 0.19.0 dist/nmapleaf-dsh-magic-context-0.19.0.tgz --title v0.19.0 --notes "..."
    ```
 
 `.github/workflows/release.yml` 只监听 `v*` tag 并尝试 npm publish；本仓库的 GitHub Release 使用无前缀

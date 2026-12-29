@@ -20,24 +20,24 @@ Requires Node ≥ 22.19. `engines.dsh` accepts [DeepSeek Harness](https://github
 The settings page and telemetry badge need the Web or desktop UI. For dsh-go, see [Android](#android).
 
 ```bash
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/dsh-plugin-magic-context-0.19.0.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/nmapleaf-dsh-magic-context-0.19.0.tgz
 ```
 
 For the desktop app, use its bundled CLI and `--profile desktop`. Substitute your profile name if
 you use a custom one. The package is prebuilt; restart the profile unless hot reload (HMR) is enabled.
 
 The package is distributed from this repository's [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases)
-as `dsh-plugin-magic-context-<version>.tgz`. Replace `0.19.0` in both places in the URL to install another
+as `nmapleaf-dsh-magic-context-<version>.tgz`. Replace `0.19.0` in both places in the URL to install another
 release.
 
-**Upgrading from an older package?** Remove `@nmapleaf/dsh-magic-context`,
-`@elvisw/dsh-magic-context`, or `@elvisw/dsh-plugin-magic-context` from the same profile before installing.
+**Upgrading from an older package?** Remove `@elvisw/dsh-magic-context`,
+`@elvisw/dsh-plugin-magic-context`, or `dsh-plugin-magic-context` from the same profile before installing.
 The packages share a loader ID (`magic-context-dsh`), so co-installing them can hide the settings page.
 After installing, if your profile patch still names an old package on the `magic-context-dsh` row,
 run the bundled migration helper before opening Settings:
 
 ```bash
-node "<profile>/node_modules/dsh-plugin-magic-context/tools/migrate-profile-package-name.mjs" --patch "<profile>/cordis.patch.yml"
+node "<profile>/node_modules/@nmapleaf/dsh-magic-context/tools/migrate-profile-package-name.mjs" --patch "<profile>/cordis.patch.yml"
 ```
 
 The rename leaves your memories, logs and data directory in place.
@@ -124,12 +124,12 @@ Native panels have been available since plugin version 0.18.0 and were verified 
 ([source](https://github.com/ccch1mneyyy/dsh-Go),
 [releases](https://github.com/ccch1mneyyy/dsh-Go/releases)). Choose the **on-device engine**.
 
-Open **Plugin market → DSH Go adapter** and search for `dsh-plugin-magic-context`. If the market
+Open **Plugin market → DSH Go adapter** and search for `@nmapleaf/dsh-magic-context`. If the market
 does not list this fork or the version you want is missing, use the app's local terminal to install
 the release tarball from this repository, then restart the engine:
 
 ```bash
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/dsh-plugin-magic-context-0.19.0.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/nmapleaf-dsh-magic-context-0.19.0.tgz
 ```
 
 Use the [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases) page to find another

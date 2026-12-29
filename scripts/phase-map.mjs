@@ -38,6 +38,7 @@ const PHASE_BASE = [
   'tests/historian-terminal.spec.ts',
   'tests/host-drift-tolerance.spec.ts',
   'tests/journal.spec.ts',
+  'tests/redaction-path.spec.ts',
   'tests/live-journal.spec.ts',
   'tests/maintenance-wiring.spec.ts',
   'tests/maintenance.spec.ts',

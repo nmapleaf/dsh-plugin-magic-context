@@ -20,6 +20,14 @@ This document records the **effective-behavior contract** between the DSH port
 > `tag_counters` upsert). No DSH change was required. Treat these rows as
 > `v0.49.30`-level evidence, **not** a full `v0.49.56` parity claim; a later
 > upgrade must re-walk §B/§C/§D before treating them as current.
+>
+> **Upstream follow-up (2026-12-28):** Magic Context `v0.49.56 → v0.49.181`
+> was reviewed for portable features. The first low-cost batch was ported:
+> `ctx_reduce` guidance and gentle reminder (`v0.49.127`/`v0.49.139`),
+> explicit short-CJK literal memory search (`v0.49.138`/`v0.49.175`), and
+> journal secret redaction (`v0.49.144`/`v0.49.175`). Candidate inventory and
+> deferred items: [`docs/upstream-port-candidates-2026-12-28.md`](docs/upstream-port-candidates-2026-12-28.md).
+> The remaining candidates stay deferred; this is not a full parity claim.
 
 | Item | Value |
 |---|---|

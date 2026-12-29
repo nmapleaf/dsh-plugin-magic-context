@@ -19,23 +19,23 @@
 设置页和遥测徽标需要 Web 或桌面界面；dsh-go 用户见 [Android](#android)。
 
 ```bash
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/dsh-plugin-magic-context-0.19.0.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/nmapleaf-dsh-magic-context-0.19.0.tgz
 ```
 
 桌面应用用自带的 CLI，并指定 `--profile desktop`。使用自定义 profile 时换成对应的名字。
 包内已有构建产物；安装后重启 profile，开了热重载（HMR）则不用重启。
 
 包由本仓库的 [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases) 以
-`dsh-plugin-magic-context-<version>.tgz` 分发；安装其他版本时，把上面 URL 中的两处 `0.19.0`
+`nmapleaf-dsh-magic-context-<version>.tgz` 分发；安装其他版本时，把上面 URL 中的两处 `0.19.0`
 都换成对应版本号。
 
-**从旧包迁移？** 如果同一 profile 装了 `@nmapleaf/dsh-magic-context`、
-`@elvisw/dsh-magic-context` 或 `@elvisw/dsh-plugin-magic-context`，先卸载再安装。
+**从旧包迁移？** 如果同一 profile 装了 `@elvisw/dsh-magic-context`、
+`@elvisw/dsh-plugin-magic-context` 或上游移植版 `dsh-plugin-magic-context`，先卸载再安装。
 它们共用加载 ID `magic-context-dsh`，同时安装可能导致设置页消失。如果安装后 profile 补丁里的
 `magic-context-dsh` 行还写着旧包名，打开设置页前执行包内迁移脚本：
 
 ```bash
-node "<profile>/node_modules/dsh-plugin-magic-context/tools/migrate-profile-package-name.mjs" --patch "<profile>/cordis.patch.yml"
+node "<profile>/node_modules/@nmapleaf/dsh-magic-context/tools/migrate-profile-package-name.mjs" --patch "<profile>/cordis.patch.yml"
 ```
 
 改名不会移动已有记忆、日志或数据目录。
@@ -110,11 +110,11 @@ node "<profile>/node_modules/dsh-plugin-magic-context/tools/migrate-profile-pack
 （[源码](https://github.com/ccch1mneyyy/dsh-Go)、[发布版](https://github.com/ccch1mneyyy/dsh-Go/releases)）
 上验证。请选**手机本机引擎**。
 
-在「插件市场 → 适配 DSH Go」搜索 `dsh-plugin-magic-context`。市场没有收录这个 fork 或
+在「插件市场 → 适配 DSH Go」搜索 `@nmapleaf/dsh-magic-context`。市场没有收录这个 fork 或
 找不到所需版本时，在 App 的本机终端安装本仓库的 release tarball，然后重启引擎：
 
 ```bash
-dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/dsh-plugin-magic-context-0.19.0.tgz
+dsh plugin --profile web add https://github.com/nmapleaf/dsh-plugin-magic-context/releases/download/0.19.0/nmapleaf-dsh-magic-context-0.19.0.tgz
 ```
 
 其他版本的 tarball 地址可在 [Releases](https://github.com/nmapleaf/dsh-plugin-magic-context/releases)

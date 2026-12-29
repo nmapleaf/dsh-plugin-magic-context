@@ -75,8 +75,8 @@ describe('profile package-name migration', () => {
     expect(result.text).not.toContain('@elvisw/dsh-plugin-magic-context')
   })
 
-  it('rewrites the previous scoped fork package name', () => {
-    const text = fixture('x').replace('@elvisw/dsh-plugin-magic-context', '@nmapleaf/dsh-magic-context')
+  it('rewrites the previous unscoped fork package name', () => {
+    const text = fixture('x').replace('@elvisw/dsh-plugin-magic-context', 'dsh-plugin-magic-context')
     const result = migratePatchText(text)
     expect(result.state).toBe('rewritten')
     expect(result.text).toContain(`name: '${NEW_NAME}'`)
@@ -102,13 +102,6 @@ describe('profile package-name migration', () => {
     const second = migratePatchText(first.text)
     expect(second.state).toBe('already-migrated')
     expect(second.changed).toBe(false)
-  })
-
-  it('treats the new unscoped name as already migrated', () => {
-    const text = `- id: ${TARGET_ID}\n  name: '${NEW_NAME}'\n`
-    const result = migratePatchText(text)
-    expect(result.state).toBe('already-migrated')
-    expect(result.changed).toBe(false)
   })
 
   it('leaves a no-target file alone', () => {

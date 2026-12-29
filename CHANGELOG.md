@@ -7,6 +7,12 @@
 原项目采用 MIT，Copyright (c) 2025 Ufuk Altinok。代码出处、被 vendored 的第三方文件与
 钉住的上游 revision 见 [NOTICE](NOTICE)；上游自身的变更历史请见上游仓库。
 
+## [Unreleased]
+
+### Changed
+
+- 移植上游 Magic Context v0.49.181 的首批低成本改进：`ctx_reduce` 指导语改为每轮最多一次、放在最后一次工具调用批次，并更新 gentle 提醒与工具描述；显式记忆搜索为 2–8 字 CJK 短词增加字面量兜底（最多 4 个词，仅显式搜索，自动搜索提示不变）；journal 写入与镜像按上游规则脱敏秘密值，保留 token/计数等诊断数字。
+
 ## [0.19.0] - 2026-12-27
 
 ### Changed
@@ -14,7 +20,6 @@
 - 适配 DSH `0.4.0-rc.1`：`engines.dsh` 改为 `^0.4.0-rc.1`，不再支持 0.3.x；开发依赖升级到 DSH `0.4.0-rc.1`、`@deepseek-ai/cordis` 4.3.0 与 `@deepseek-ai/schemastery` 3.21.0。
 - 应急回收与配额观测改监听 `agent/request-finish`，按结束原因读取失败信息（`agent/request-error` 已移除）。
 - 客户端注入的 Cordis 关联服务键改用 `remote:models`、`remote:session` 与 `remote:credentials`。
-- 包名改为 `dsh-plugin-magic-context`（去掉 `@nmapleaf` scope）；Release tarball 更名为 `dsh-plugin-magic-context-<version>.tgz`，客户端模块 id、安装与迁移脚本及文档同步更新。
 
 ### Fixed
 

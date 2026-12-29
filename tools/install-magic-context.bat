@@ -1,5 +1,5 @@
 @echo off
-rem Magic Context plugin installer, shipped next to dsh-plugin-magic-context-<version>.tgz.
+rem Magic Context plugin installer, shipped next to nmapleaf-dsh-magic-context-<version>.tgz.
 rem
 rem Why this file exists: `dsh plugin add <file>.tgz` records the tarball's
 rem ABSOLUTE PATH in the profile manifest, so deleting that file breaks every
@@ -10,15 +10,15 @@ rem the next version a plain overwrite.
 rem
 rem Usage:  install-magic-context.bat [profile] [tarball]
 rem         default profile: desktop
-rem         default tarball: newest dsh-plugin-magic-context-*.tgz next to this script
+rem         default tarball: newest nmapleaf-dsh-magic-context-*.tgz next to this script
 rem
 rem Messages are ASCII on purpose: a .bat with non-ASCII text renders as mojibake
 rem under the default console code page.
 setlocal EnableExtensions
 title Magic Context plugin installer
 
-set "PKG=dsh-plugin-magic-context"
-set "TGZ_PREFIX=dsh-plugin-magic-context"
+set "PKG=@nmapleaf/dsh-magic-context"
+set "TGZ_PREFIX=nmapleaf-dsh-magic-context"
 set "PROFILE=%~1"
 if "%PROFILE%"=="" set "PROFILE=desktop"
 set "ARCHIVE=%MC_ARCHIVE_DIR%"
@@ -94,9 +94,9 @@ rem ---- 5) replace whatever is installed, then install from the archive -----
 rem Replace whatever is installed, including the old fork packages and the
 rem upstream package (they share loader row id `magic-context-dsh`).
 call "%DSH%" plugin --profile %PROFILE% remove %PKG% >nul 2>nul
-call "%DSH%" plugin --profile %PROFILE% remove @nmapleaf/dsh-magic-context >nul 2>nul
 call "%DSH%" plugin --profile %PROFILE% remove @elvisw/dsh-magic-context >nul 2>nul
 call "%DSH%" plugin --profile %PROFILE% remove @elvisw/dsh-plugin-magic-context >nul 2>nul
+call "%DSH%" plugin --profile %PROFILE% remove dsh-plugin-magic-context >nul 2>nul
 echo -- installing %NAME% into profile "%PROFILE%" --
 call "%DSH%" plugin --profile %PROFILE% add "%ARCHIVE%\%NAME%"
 if errorlevel 1 (
@@ -116,7 +116,7 @@ echo [ACTION REQUIRED] Upgrading from an older package name?
 echo The old profile row still uses an old package name and will be
 echo skipped by the loader. Run the one-time migration before opening Settings:
 echo.
-echo   node "%DSH_HOME_EFFECTIVE%\profiles\%PROFILE%\node_modules\dsh-plugin-magic-context\tools\migrate-profile-package-name.mjs" --patch "%DSH_HOME_EFFECTIVE%\profiles\%PROFILE%\cordis.patch.yml"
+echo   node "%DSH_HOME_EFFECTIVE%\profiles\%PROFILE%\node_modules\@nmapleaf\dsh-magic-context\tools\migrate-profile-package-name.mjs" --patch "%DSH_HOME_EFFECTIVE%\profiles\%PROFILE%\cordis.patch.yml"
 echo.
 echo If your config lives in a home patch or an overlay, use:
 echo   node "%~dp0tools\migrate-profile-package-name.mjs" --patch "%DSH_HOME_EFFECTIVE%\cordis.patch.yml"

@@ -507,16 +507,25 @@ export async function apply(ctx: Context, config: MagicContextDshConfig = {}): P
   })
 
   // ── Emergency reclaim + retry on overflow or a lowered output cap ─────────
-  on(DSH_EVENTS.requestFinish, async (payload: RequestFinishPayload, next: () => Promise<WaterfallDecision>) => {
+  /** Emergency lane for `agent/request-finish`; the handler receives the normalized fields. */
+  const overflowLane = async (
+    input: {
+      readonly failure?: { readonly code: string; readonly message?: string }
+      readonly provider?: string
+      readonly signal?: { readonly aborted: boolean }
+      readonly session?: Session
+      readonly reasonKind?: string
+      readonly maxTokens?: number
+    },
+    next: () => Promise<WaterfallDecision>,
+  ): Promise<WaterfallDecision> => {
     // Route-health feed, best-effort by design: these reads sit BEFORE the
     // band try/catch below, so a drifted payload shape would throw into the
-    // host's request-finish waterfall. An exhausted-quota wording for a known
+    // host's waterfall. An exhausted-quota wording for a known
     // provider arms the maintenance lane's skip; anything else is ignored.
-    const reason = payload?.reason
-    const failed = reason?.kind === 'error' || reason?.kind === 'aborted'
-    const failure = failed ? reason?.failure : undefined
+    const failure = input.failure
     try {
-      const provider = payload?.config?.provider
+      const provider = input.provider
       if (typeof provider === 'string' && provider.length > 0 && failure !== undefined) {
         const detail = `${failure.code ?? ''} ${failure.message ?? ''}`
         if (isQuotaExhaustedDetail(detail)) routeHealth.observeQuotaFailure(provider, Date.now())
@@ -533,15 +542,15 @@ export async function apply(ctx: Context, config: MagicContextDshConfig = {}): P
     // a normal truncated reply. Only the adapter that owns `ctx.compaction`
     // handles the lowered-cap case.
     const overflowed = failure?.code === CONTEXT_WINDOW_EXCEEDED_CODE
-    const loweredCap = reason?.kind === 'max-tokens'
-      && reason.maxTokens !== undefined
+    const loweredCap = input.reasonKind === 'max-tokens'
+      && input.maxTokens !== undefined
       && engineHandle !== undefined
-    if ((!overflowed && !loweredCap) || payload?.signal?.aborted) return next()
+    if ((!overflowed && !loweredCap) || input.signal?.aborted) return next()
     const trigger = overflowed ? 'context-window-exceeded' : 'max-tokens-lowered-cap'
     const cause = overflowed
       ? 'provider rejected the request as too long'
       : 'the output cap was lowered to fit the context'
-    const session = payload.agent?.session
+    const session = input.session
     const sessionId = session?.id
     if (session === undefined || sessionId === undefined) return next()
     const before = session.surface.replaceGeneration
@@ -641,10 +650,23 @@ export async function apply(ctx: Context, config: MagicContextDshConfig = {}): P
     }
     // Durable surface progress is the retry proof (compaction-basic pattern):
     // a retry re-derives the request from the shrunken surface.
-    if (!payload?.signal?.aborted && session.surface.replaceGeneration > before) {
+    if (!input.signal?.aborted && session.surface.replaceGeneration > before) {
       return { kind: 'retry' }
     }
     return next()
+  }
+
+  on(DSH_EVENTS.requestFinish, async (payload: RequestFinishPayload, next: () => Promise<WaterfallDecision>) => {
+    const reason = payload?.reason
+    const failed = reason?.kind === 'error' || reason?.kind === 'aborted'
+    return overflowLane({
+      failure: failed ? reason?.failure : undefined,
+      provider: payload?.config?.provider,
+      signal: payload?.signal,
+      session: payload?.agent?.session,
+      reasonKind: reason?.kind,
+      maxTokens: reason?.maxTokens,
+    }, next)
   })
 
   // ── Tools + command ────────────────────────────────────────────────────────

@@ -457,8 +457,10 @@ export function defineCtxReduceTool(deps: ToolBridgeDeps): unknown {
   return defineTool<{ readonly drop: string }>({
     name: 'ctx_reduce',
     description:
-      'Mark conversation items you no longer need so their tokens are reclaimed. '
+      'Stamp tool outputs you no longer need so their tokens can be reclaimed. '
         + 'Pass tag IDs you saw on tool outputs: drop: "3-5, 1, 9". '
+        + 'Stamp at most once per turn, in the last batch of tool calls your turn makes; '
+        + 'name every large item you no longer need in one call and leave small items alone. '
         + 'Marks are queued and land when the context manager opens its reclaim band; '
         + 'dropped tool outputs become `[dropped §N§]` placeholders. Nothing is lost: '
         + 'ctx_expand returns any original as a new result (the placeholder stays dropped).',
@@ -1178,7 +1180,26 @@ export function defineCtxMemoryTool(deps: MemoryToolDeps): unknown {
         const parseBound = (raw: unknown, endOfDay: boolean): number | undefined => {
           if (typeof raw === 'number' && Number.isFinite(raw)) return raw
           if (typeof raw !== 'string') return undefined
-          const ms = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : raw)
+          const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw)
+          if (dateOnly !== null) {
+            const year = Number(dateOnly[1])
+            const month = Number(dateOnly[2])
+            const day = Number(dateOnly[3])
+            const startDate = new Date(0)
+            startDate.setHours(0, 0, 0, 0)
+            startDate.setFullYear(year, month - 1, day)
+            if (
+              startDate.getFullYear() !== year
+              || startDate.getMonth() !== month - 1
+              || startDate.getDate() !== day
+            ) return undefined
+            if (!endOfDay) return startDate.getTime()
+            const nextDay = new Date(startDate)
+            nextDay.setDate(nextDay.getDate() + 1)
+            nextDay.setHours(0, 0, 0, 0)
+            return nextDay.getTime() - 1
+          }
+          const ms = Date.parse(raw)
           if (Number.isNaN(ms)) return undefined
           return endOfDay ? ms + 24 * 3600 * 1000 - 1 : ms
         }
