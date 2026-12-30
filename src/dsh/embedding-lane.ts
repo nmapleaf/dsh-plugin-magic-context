@@ -811,7 +811,7 @@ export function openEmbeddingLane(deps: EmbeddingLaneDeps): EmbeddingLane {
     const target = identity()
     if (target === null || state.targetIdentity !== target) return
     const report = coverage(target)
-    const processed = state.processed + outcome.created + outcome.present + outcome.failed + outcome.skipped
+    const processed = state.processed + outcome.created + outcome.present + outcome.failed + outcome.skipped + outcome.stale
     const failures = state.failures + outcome.failed + outcome.skipped
     const total = Math.max(state.total, outcome.total, report?.total ?? 0)
     const complete = report !== null && report.total > 0 && report.covered >= report.total

@@ -40,7 +40,12 @@ export interface BackfillPlanLike {
 export interface VectorBackfillDeps {
   /** Read-only plan from `vector-lane.planBackfill`. */
   readonly plan: () => BackfillPlanLike | undefined
-  readonly contents: (ids: readonly number[]) => ReadonlyArray<{ readonly id: number; readonly content: string }>
+  readonly contents: (ids: readonly number[]) => ReadonlyArray<{
+    readonly id: number
+    readonly content: string
+    /** The row's stored normalized hash at read time. */
+    readonly normalizedHash: string
+  }>
   readonly embed: (texts: readonly string[]) => Promise<readonly Float32Array[]>
   /** The embedder's dimension, checked per row before storing. */
   readonly dims: number
@@ -48,7 +53,8 @@ export interface VectorBackfillDeps {
     readonly memoryId: number
     readonly modelId: string
     readonly vector: Float32Array
-  }) => { readonly ok: boolean; readonly created?: boolean }
+    readonly expectedHash: string
+  }) => { readonly ok: boolean; readonly created?: boolean; readonly stale?: boolean }
   readonly journal: Journal
   /** Rows per tick. Bounds how much of the contract one pass touches. */
   readonly limit: number
@@ -87,6 +93,8 @@ export interface VectorBackfillOutcome {
   readonly present: number
   /** Candidates whose vector was unusable (empty, wrong width, all zero). */
   readonly skipped: number
+  /** Rows whose text changed while its vector was being computed; nothing stored. */
+  readonly stale: number
   readonly failed: number
   /** How many candidates the plan knew about, not just this batch. */
   readonly total: number
@@ -112,7 +120,7 @@ export function isUsableVector(vector: Float32Array | undefined, dims: number): 
 }
 
 export async function runVectorBackfill(deps: VectorBackfillDeps): Promise<VectorBackfillOutcome> {
-  const empty = { created: 0, present: 0, skipped: 0, failed: 0, total: 0 } as const
+  const empty = { created: 0, present: 0, skipped: 0, failed: 0, stale: 0, total: 0 } as const
 
   // (1) Parity first, for the whole batch. The one exception is the first-writer
   // bootstrap: an empty store has no space to prove parity against, so the
@@ -171,22 +179,29 @@ export async function runVectorBackfill(deps: VectorBackfillDeps): Promise<Vecto
   let created = 0
   let present = 0
   let skipped = 0
+  let stale = 0
   let failed = 0
   for (const [index, row] of rows.entries()) {
     if (deps.isCancelled?.() === true) {
-      return { created, present, skipped, failed, total: plan.total, reason: 'cancelled' }
+      return { created, present, skipped, stale, failed, total: plan.total, reason: 'cancelled' }
     }
     const vector = vectors[index]
     if (!isUsableVector(vector, deps.dims)) {
       skipped += 1
       continue
     }
-    const stored = deps.store({ memoryId: row.id, modelId: plan.modelId, vector })
+    const stored = deps.store({
+      memoryId: row.id,
+      modelId: plan.modelId,
+      vector,
+      expectedHash: row.normalizedHash,
+    })
     if (!stored.ok) {
       failed += 1
       continue
     }
-    if (stored.created === true) created += 1
+    if (stored.stale === true) stale += 1
+    else if (stored.created === true) created += 1
     else present += 1
   }
 
@@ -194,6 +209,7 @@ export async function runVectorBackfill(deps: VectorBackfillDeps): Promise<Vecto
     created,
     present,
     skipped,
+    stale,
     failed,
     total: plan.total,
   }
@@ -207,6 +223,7 @@ export async function runVectorBackfill(deps: VectorBackfillDeps): Promise<Vecto
       modelId: plan.modelId,
       batch: batch.length,
       ...outcome.skipped > 0 ? { skipped: outcome.skipped } : {},
+      ...outcome.stale > 0 ? { stale: outcome.stale } : {},
       ...outcome.failed > 0 ? { failed: outcome.failed } : {},
     },
   )

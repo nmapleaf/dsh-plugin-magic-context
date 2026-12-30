@@ -354,27 +354,48 @@ export async function runMaintenanceTick(deps: MaintenanceDeps): Promise<Mainten
     ? { inputTokens: call.usage.inputTokens ?? 0, outputTokens: call.usage.outputTokens ?? 0 }
     : undefined
   const verifiedIds: number[] = []
-  const scored: Array<{ id: number; importance: number }> = []
+  const verifiedExpected = new Map<number, { content: string; category: string }>()
+  const scored: Array<{
+    id: number
+    importance: number
+    expectedContent: string
+    expectedCategory: string
+  }> = []
   const lagMs: number[] = []
   const known = new Map(candidates.map(row => [row.id, row] as const))
   let skipped = 0
   for (const verdict of verdicts) {
     const row = known.get(verdict.id)
     if (row === undefined) continue
-    // A score is independent of the verdict's direction — bank it whenever the
-    // model offered one; classifyMemories self-filters archived/foreign rows.
-    if (verdict.importance !== undefined) scored.push({ id: verdict.id, importance: verdict.importance })
+    // The verdict is about the row the model was shown (text AND category);
+    // the live row may have changed while the call ran. Every write carries
+    // that snapshot so the writer can discard a decision that no longer
+    // describes the row.
+    let expectedContent = row.content
     if (verdict.verdict === 'verified') {
       verifiedIds.push(verdict.id)
-      lagMs.push(now - row.createdAt)
+      verifiedExpected.set(verdict.id, { content: row.content, category: row.category })
     } else if (verdict.verdict === 'stale' && verdict.content !== undefined) {
-      const result = writer.updateMemory({ identity, id: verdict.id, content: verdict.content })
+      const result = writer.updateMemory({
+        identity,
+        id: verdict.id,
+        content: verdict.content,
+        expectedContent: row.content,
+        expectedCategory: row.category,
+      })
       if (result.ok) {
         tally.updated += 1
+        expectedContent = verdict.content
         lagMs.push(now - row.createdAt)
       }
     } else if (verdict.verdict === 'wrong') {
-      const result = writer.archiveMemory({ identity, id: verdict.id, reason: 'verify-wrong' })
+      const result = writer.archiveMemory({
+        identity,
+        id: verdict.id,
+        reason: 'verify-wrong',
+        expectedContent: row.content,
+        expectedCategory: row.category,
+      })
       if (result.ok) {
         tally.archived += 1
         lagMs.push(now - row.createdAt)
@@ -387,11 +408,30 @@ export async function runMaintenanceTick(deps: MaintenanceDeps): Promise<Mainten
         identity,
         id: verdict.id,
         contentHash: memoryContentHash(row.content),
+        expectedCategory: row.category,
         at: now,
       })
     }
+    // A score is independent of the verdict's direction — bank it whenever the
+    // model offered one; classifyMemories self-filters archived/foreign rows
+    // and refuses when the live row changed from the snapshot.
+    if (verdict.importance !== undefined) {
+      scored.push({
+        id: verdict.id,
+        importance: verdict.importance,
+        expectedContent,
+        expectedCategory: row.category,
+      })
+    }
   }
-  if (verifiedIds.length > 0) tally.verified += writer.markVerified(identity, verifiedIds, now)
+  const verifiedLanded = verifiedIds.length > 0
+    ? writer.markVerified(identity, verifiedIds, now, verifiedExpected)
+    : []
+  tally.verified += verifiedLanded.length
+  for (const id of verifiedLanded) {
+    const row = known.get(id)
+    if (row !== undefined) lagMs.push(now - row.createdAt)
+  }
   // Classify scoring rides the same verdict round trip (MC's classify slice):
   // metadata-only, applied AFTER the content verdicts so a stale rewrite is
   // scored on its corrected text and archived rows self-filter through the

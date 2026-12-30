@@ -121,6 +121,8 @@ export type MemoryWriteFailureReason =
   /** The row exists but belongs to another project identity (§8.1 OWNED). */
   | 'not-owned'
   | 'archived-or-superseded'
+  /** The row's text changed between the read and the write (stale verdict/vector). */
+  | 'stale-content'
   /** The normalized hash already exists on another row (§2.3). */
   | 'duplicate'
   | 'category-mismatch'
@@ -193,6 +195,10 @@ export interface UpdateMemoryInput {
   readonly category?: string
   /** Omitted = keep the row's importance. Adapter extension over MC's update SQL. */
   readonly importance?: number
+  /** When set, the write is discarded if the row's content no longer equals this snapshot. */
+  readonly expectedContent?: string
+  /** When set, the write is discarded if the row's category no longer equals this snapshot. */
+  readonly expectedCategory?: string
 }
 
 /** `archive` — with an optional reason and/or supersede link (§11.5). */
@@ -203,6 +209,10 @@ export interface ArchiveMemoryInput {
   readonly reason?: string
   /** When set the row is superseded by this id and the delta is `superseded`. */
   readonly supersededBy?: number
+  /** When set, the archive is discarded if the row's content no longer equals this snapshot. */
+  readonly expectedContent?: string
+  /** When set, the archive is discarded if the row's category no longer equals this snapshot. */
+  readonly expectedCategory?: string
 }
 
 /** `merge` — one existing canonical target plus one or more absorbed sources (§11.4). */
@@ -291,7 +301,7 @@ export type DomainPublishResult =
 
 /** WP11 vector write: the memory id, and whether a row was actually added. */
 export type EmbeddingStoreResult =
-  | { readonly ok: true; readonly id: number; readonly created: boolean }
+  | { readonly ok: true; readonly id: number; readonly created: boolean; readonly stale?: boolean }
   | MemoryWriteFailure
 
 export interface MemoryWriter {
@@ -345,7 +355,12 @@ export interface MemoryWriter {
    * Unscoped by identity on purpose — a vector is a property of the row, not of
    * the project that happens to read it.
    */
-  readContents(ids: readonly number[]): ReadonlyArray<{ readonly id: number; readonly content: string }>
+  readContents(ids: readonly number[]): ReadonlyArray<{
+    readonly id: number
+    readonly content: string
+    /** The row's stored normalized hash at read time; the vector write checks it. */
+    readonly normalizedHash: string
+  }>
   /**
    * WP11: store one vector under `modelId`. This is the ONLY writer of
    * `memory_embeddings`, and the caller must have proved shared-space parity
@@ -356,6 +371,8 @@ export interface MemoryWriter {
     readonly memoryId: number
     readonly modelId: string
     readonly vector: Float32Array
+    /** When set, the vector is discarded unless the live row still carries this hash. */
+    readonly expectedHash?: string
   }): EmbeddingStoreResult
   /** `archive`: `status = 'archived'` (± reason/supersede) plus an `archive`/`superseded` delta. */
   archiveMemory(input: ArchiveMemoryInput): MemoryWriteResult
@@ -384,7 +401,12 @@ export interface MemoryWriter {
    * still-true (MC dreamer verify: per-memory verified_at, no global
    * watermark; metadata only — no mutation log, no content change).
    */
-  markVerified(identity: string, ids: readonly number[], verifiedAt: number): number
+  markVerified(
+    identity: string,
+    ids: readonly number[],
+    verifiedAt: number,
+    expectedSnapshots?: ReadonlyMap<number, { readonly content: string; readonly category: string }>,
+  ): readonly number[]
   /**
    * Maintenance/classify: bank an importance score with `classified_at` (MC's
    * classify-memories slice). Metadata only — no mutation log, no `updated_at`,
@@ -395,7 +417,14 @@ export interface MemoryWriter {
    */
   classifyMemories(
     identity: string,
-    entries: ReadonlyArray<{ readonly id: number; readonly importance: number }>,
+    entries: ReadonlyArray<{
+      readonly id: number
+      readonly importance: number
+      /** When set, the score is discarded if the live text no longer equals this snapshot. */
+      readonly expectedContent?: string
+      /** When set alongside expectedContent, the score also requires this category. */
+      readonly expectedCategory?: string
+    }>,
     classifiedAt: number,
   ): number
   /**
@@ -412,6 +441,8 @@ export interface MemoryWriter {
     readonly id: number
     readonly contentHash: string
     readonly at: number
+    /** When set, the skip is discarded if the row's category changed. */
+    readonly expectedCategory?: string
   }): void
   /** Remembered skip hashes for the given rows (content-hash keyed). */
   verifySkipHashes(identity: string, ids: readonly number[]): ReadonlyMap<number, string>
@@ -580,6 +611,13 @@ const SUPERSEDE_MEMORY = `
 const CLASSIFY_MEMORY = `
   UPDATE memories SET importance = ?, classified_at = ?
    WHERE project_path = ? AND id = ? AND status IN ('active','permanent')
+`
+
+/** Classify scoring guarded by the text the verdict was based on. */
+const CLASSIFY_MEMORY_EXPECTED = `
+  UPDATE memories SET importance = ?, classified_at = ?
+   WHERE project_path = ? AND id = ? AND status IN ('active','permanent')
+     AND content = ? AND (? IS NULL OR category = ?)
 `
 
 /** Merge target (canonical) aggregation (§11.4). */
@@ -771,7 +809,7 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
       getMemory: () => undefined,
       listMemories: () => [],
       listExpired: () => [],
-      markVerified: () => 0,
+      markVerified: () => [],
       classifyMemories: () => 0,
       recordVerifySkip: () => undefined,
       verifySkipHashes: () => new Map<number, string>(),
@@ -917,6 +955,7 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
     const deleteVerifications = tables.has('memory_verifications')
       ? db.prepare('DELETE FROM memory_verifications WHERE memory_id = ?')
       : undefined
+    const selectMemoryHash = db.prepare('SELECT normalized_hash AS normalizedHash FROM memories WHERE id = ?')
 
     const maxFor = (identity: string): number => {
       const row = maxId.get(identity) as { id: number | null } | undefined
@@ -1217,11 +1256,19 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
         }
       },
       readContents: (ids) => {
-        const out: Array<{ id: number; content: string }> = []
+        const out: Array<{ id: number; content: string; normalizedHash: string }> = []
         for (const id of ids) {
           try {
-            const row = selectById.get(id) as { id: number; content: string } | undefined
-            if (row !== undefined) out.push({ id: Number(row.id), content: String(row.content) })
+            const row = selectById.get(id) as
+              | { id: number; content: string; normalizedHash: string | null }
+              | undefined
+            if (row !== undefined) {
+              out.push({
+                id: Number(row.id),
+                content: String(row.content),
+                normalizedHash: String(row.normalizedHash ?? ''),
+              })
+            }
           } catch {
             // A row that cannot be read is simply not a backfill candidate.
           }
@@ -1250,6 +1297,14 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
             // `created`, and the key makes a concurrent second writer harmless.
             if (selectEmbedding.get(input.memoryId, input.modelId) !== undefined) {
               return { ok: true, id: input.memoryId, created: false }
+            }
+            if (input.expectedHash !== undefined) {
+              const live = selectMemoryHash.get(input.memoryId) as
+                | { normalizedHash: string | null }
+                | undefined
+              if (live === undefined || live.normalizedHash !== input.expectedHash) {
+                return { ok: true, id: input.memoryId, created: false, stale: true }
+              }
             }
             insertEmbeddingStatement.run(
               input.memoryId,
@@ -1293,6 +1348,16 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
                 'update',
                 'archived-or-superseded',
                 `Error: Memory with ID ${input.id} is archived or superseded; restore it before updating.`,
+              )
+            }
+            if (
+              (input.expectedContent !== undefined && row.content !== input.expectedContent)
+              || (input.expectedCategory !== undefined && row.category !== input.expectedCategory)
+            ) {
+              return refusal(
+                'update',
+                'stale-content',
+                `Error: Memory with ID ${input.id} changed since it was read; the update was discarded.`,
               )
             }
             const category = input.category ?? row.category
@@ -1356,6 +1421,16 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
                 'archive',
                 'archived-or-superseded',
                 `Error: Memory with ID ${input.id} is archived or superseded; restore it before archiving.`,
+              )
+            }
+            if (
+              (input.expectedContent !== undefined && row.content !== input.expectedContent)
+              || (input.expectedCategory !== undefined && row.category !== input.expectedCategory)
+            ) {
+              return refusal(
+                'archive',
+                'stale-content',
+                `Error: Memory with ID ${input.id} changed since it was read; the archive was discarded.`,
               )
             }
             const timestamp = now()
@@ -1600,11 +1675,11 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
           return []
         }
       },
-      markVerified: (identity, ids, verifiedAt) => {
-        if (ids.length === 0) return 0
+      markVerified: (identity, ids, verifiedAt, expectedSnapshots) => {
+        if (ids.length === 0) return []
         try {
-          if (corpusFenced) return 0
-          const stamp = runImmediate<{ ok: true; changed: number }>(() => {
+          if (corpusFenced) return []
+          const stamp = runImmediate<{ ok: true; verified: number[] }>(() => {
             // MC writes verification_status and verified_at as a pair
             // (storage-memory.ts:464) — writing only verified_at left rows
             // that MC still read as unverified (audit R1).
@@ -1612,17 +1687,28 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
               `UPDATE memories SET verification_status = 'verified', verified_at = ?`
                 + ` WHERE project_path = ? AND id = ? AND status IN ('active','permanent')`,
             )
-            let changed = 0
+            const guardedStatement = db.prepare(
+              `UPDATE memories SET verification_status = 'verified', verified_at = ?`
+                + ` WHERE project_path = ? AND id = ? AND status IN ('active','permanent')`
+                + ` AND content = ? AND category = ?`,
+            )
+            const verified: number[] = []
             for (const id of ids) {
+              const snapshot = expectedSnapshots?.get(id)
               // node:sqlite reports `changes` as `number | bigint`.
-              changed += Number(statement.run(verifiedAt, identity, id).changes)
+              const changes = Number((
+                snapshot === undefined
+                  ? statement.run(verifiedAt, identity, id)
+                  : guardedStatement.run(verifiedAt, identity, id, snapshot.content, snapshot.category)
+              ).changes)
+              if (changes > 0) verified.push(id)
             }
-            return { ok: true, changed }
+            return { ok: true, verified }
           })
-          return stamp.ok ? stamp.changed : 0
+          return stamp.ok ? stamp.verified : []
         } catch (error) {
           options.logger.warn(`magic-context memory: markVerified failed: ${errText(error)}`)
-          return 0
+          return []
         }
       },
       classifyMemories: (identity, entries, classifiedAt) => {
@@ -1631,13 +1717,27 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
           if (corpusFenced) return 0
           const scored = runImmediate<{ ok: true; changed: number }>(() => {
             const statement = db.prepare(CLASSIFY_MEMORY)
+            const guardedStatement = db.prepare(CLASSIFY_MEMORY_EXPECTED)
             let changed = 0
             for (const entry of entries) {
               if (!Number.isInteger(entry.id) || entry.id <= 0) continue
               // Same 1..100 clamp as writeMemory (storage-memory.ts:1132-1135),
               // so an out-of-range verdict can't skew m[0] ranking either side.
               const importance = Math.min(100, Math.max(1, Math.round(entry.importance)))
-              changed += Number(statement.run(importance, classifiedAt, identity, entry.id).changes)
+              const expectedCategory = entry.expectedCategory ?? null
+              changed += Number((
+                entry.expectedContent === undefined
+                  ? statement.run(importance, classifiedAt, identity, entry.id)
+                  : guardedStatement.run(
+                    importance,
+                    classifiedAt,
+                    identity,
+                    entry.id,
+                    entry.expectedContent,
+                    expectedCategory,
+                    expectedCategory,
+                  )
+              ).changes)
             }
             return { ok: true, changed }
           })
@@ -1647,16 +1747,22 @@ export function openMemoryWriter(options: MemoryWriterOptions): MemoryWriter {
           return 0
         }
       },
-      recordVerifySkip: ({ identity, id, contentHash, at }) => {
+      recordVerifySkip: ({ identity, id, contentHash, at, expectedCategory }) => {
         try {
           if (corpusFenced) return
           if (!Number.isInteger(id) || id <= 0 || contentHash.length === 0) return
           runImmediate<{ ok: true }>(() => {
             const row = db.prepare(
-              'SELECT metadata_json FROM memories WHERE project_path = ? AND id = ?',
-            ).get(identity, id) as { metadata_json?: string | null } | undefined
-            // Foreign/vanished row: nothing to annotate, and no error worth a log.
+              'SELECT metadata_json, content, category, status FROM memories WHERE project_path = ? AND id = ?',
+            ).get(identity, id) as
+              | { metadata_json?: string | null; content: string; category: string; status: string }
+              | undefined
+            // Foreign/vanished row, an archived row, or text that changed while
+            // the verifier answered: this skip describes nothing live.
             if (row === undefined) return { ok: true }
+            if (row.status !== 'active' && row.status !== 'permanent') return { ok: true }
+            if (memoryContentHash(String(row.content)) !== contentHash) return { ok: true }
+            if (expectedCategory !== undefined && row.category !== expectedCategory) return { ok: true }
             db.prepare('UPDATE memories SET metadata_json = ? WHERE project_path = ? AND id = ?')
               .run(mergeVerifySkipMetadata(row.metadata_json ?? null, contentHash, at), identity, id)
             return { ok: true }

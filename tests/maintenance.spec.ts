@@ -277,6 +277,163 @@ describe('maintenance tick — verification (dreamer verify slice)', () => {
     }
   })
 
+  it('discards verdicts for rows edited while the verify call was running', async () => {
+    const path = createDb()
+    const stale = seedRow(path, { category: 'CONFIG_VALUES', content: 'old value 10', verificationStatus: 'unverified' })
+    const keep = seedRow(path, { category: 'ARCHITECTURE', content: 'still true', verificationStatus: 'unverified' })
+    const wrong = seedRow(path, { category: 'CONSTRAINTS', content: 'plainly wrong', verificationStatus: 'unverified' })
+    const control = seedRow(path, { category: 'NAMING', content: 'control row', verificationStatus: 'unverified' })
+    const skipEdited = seedRow(path, { category: 'WORKFLOW_RULES', content: 'unclear', verificationStatus: 'unverified' })
+    // The rejected verified row is older than the landed control row, so a
+    // regression that timed it anyway would raise lagMaxH above zero.
+    const seedDb = new DatabaseSync(path)
+    try {
+      seedDb.prepare('UPDATE memories SET created_at = ? WHERE id = ?').run(T0 - 3_600_000, keep)
+    } finally {
+      seedDb.close()
+    }
+    const writer = openMemoryWriter({ dbPath: path, logger: silentLogger, now: () => T0 })
+    const journal = fakeJournal()
+    const llm = {
+      async *stream(options: { messages: readonly { content: unknown }[] }) {
+        const db = new DatabaseSync(path)
+        try {
+          const update = db.prepare('UPDATE memories SET content = ?, normalized_hash = ?, updated_at = ? WHERE id = ?')
+          update.run('user edit stale', 'user edit stale', T0 + 1, stale)
+          update.run('user edit keep', 'user edit keep', T0 + 1, keep)
+          update.run('user edit wrong', 'user edit wrong', T0 + 1, wrong)
+          update.run('user edit skip', 'user edit skip', T0 + 1, skipEdited)
+        } finally {
+          db.close()
+        }
+        const content = options.messages[0]?.content
+        if (!Array.isArray(content)) throw new TypeError('content.some is not a function')
+        yield {
+          type: 'text-delta',
+          index: 0,
+          text: verdictReply([
+            { id: stale, verdict: 'stale', content: 'llm rewrite', importance: 99 },
+            { id: keep, verdict: 'verified', importance: 88 },
+            { id: wrong, verdict: 'wrong', reason: 'contradicts the code', importance: 77 },
+            { id: skipEdited, verdict: 'skip' },
+            { id: control, verdict: 'verified', importance: 70 },
+          ]),
+        }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }
+    try {
+      const outcome = await runMaintenanceTick({
+        writer,
+        identity: OWN,
+        sessionId: 'mc-maintenance',
+        journal,
+        llm,
+        route: ROUTE,
+        now: () => T0,
+      })
+      expect(outcome).toMatchObject({ verifyRan: true, verified: 1, updated: 0, archived: 0 })
+      // Each edited row keeps the person's text and receives none of the stale
+      // verdict's effects (no rewrite, archive, verification or score).
+      expect(rowSnapshot(path, stale)).toMatchObject({
+        status: 'active', content: 'user edit stale', importance: 50, classifiedAt: null,
+      })
+      expect(rowSnapshot(path, keep)).toMatchObject({
+        status: 'active', content: 'user edit keep', verifiedAt: null, verificationStatus: 'unverified',
+        importance: 50, classifiedAt: null,
+      })
+      expect(rowSnapshot(path, wrong)).toMatchObject({
+        status: 'active', content: 'user edit wrong', importance: 50, classifiedAt: null,
+      })
+      // A late skip describes the old text and must not annotate the edit.
+      expect(rowSnapshot(path, skipEdited)).toMatchObject({
+        status: 'active', content: 'user edit skip', importance: 50, classifiedAt: null,
+      })
+      expect(writer.verifySkipHashes(OWN, [skipEdited]).size).toBe(0)
+      expect(mutationCount(path, 'update')).toBe(0)
+      expect(mutationCount(path, 'archive')).toBe(0)
+      // The untouched row still gets its verdict, so the batch is not skipped.
+      expect(rowSnapshot(path, control)).toMatchObject({
+        status: 'active', verifiedAt: T0, verificationStatus: 'verified',
+        importance: 70, classifiedAt: T0,
+      })
+      expect(journal.entries.at(-1)?.data?.scored).toBe(1)
+      expect(journal.entries.at(-1)?.data?.lagMaxH).toBe(0)
+      expect(journal.entries.at(-1)?.data?.lagAvgH).toBe(0)
+    } finally {
+      writer.close()
+    }
+  })
+
+  it('discards verdicts when only the category changed while the call was running', async () => {
+    const path = createDb()
+    const stale = seedRow(path, { category: 'CONFIG_VALUES', content: 'old value 10', verificationStatus: 'unverified' })
+    const keep = seedRow(path, { category: 'ARCHITECTURE', content: 'still true', verificationStatus: 'unverified' })
+    const wrong = seedRow(path, { category: 'CONSTRAINTS', content: 'plainly wrong', verificationStatus: 'unverified' })
+    const skipEdited = seedRow(path, { category: 'NAMING', content: 'unclear', verificationStatus: 'unverified' })
+    const control = seedRow(path, { category: 'NAMING', content: 'control row', verificationStatus: 'unverified' })
+    const writer = openMemoryWriter({ dbPath: path, logger: silentLogger, now: () => T0 })
+    const llm = {
+      async *stream(options: { messages: readonly { content: unknown }[] }) {
+        const db = new DatabaseSync(path)
+        try {
+          const update = db.prepare('UPDATE memories SET category = ?, updated_at = ? WHERE id = ?')
+          update.run('ARCHITECTURE', T0 + 1, stale)
+          update.run('CONFIG_VALUES', T0 + 1, keep)
+          update.run('NAMING', T0 + 1, wrong)
+          update.run('ARCHITECTURE', T0 + 1, skipEdited)
+        } finally {
+          db.close()
+        }
+        const content = options.messages[0]?.content
+        if (!Array.isArray(content)) throw new TypeError('content.some is not a function')
+        yield {
+          type: 'text-delta',
+          index: 0,
+          text: verdictReply([
+            { id: stale, verdict: 'stale', content: 'llm rewrite', importance: 99 },
+            { id: keep, verdict: 'verified', importance: 88 },
+            { id: wrong, verdict: 'wrong', reason: 'contradicts the code', importance: 77 },
+            { id: skipEdited, verdict: 'skip' },
+            { id: control, verdict: 'verified', importance: 70 },
+          ]),
+        }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }
+    try {
+      const outcome = await runMaintenanceTick({
+        writer,
+        identity: OWN,
+        sessionId: 'mc-maintenance',
+        journal: fakeJournal(),
+        llm,
+        route: ROUTE,
+        now: () => T0,
+      })
+      expect(outcome).toMatchObject({ verifyRan: true, verified: 1, updated: 0, archived: 0 })
+      expect(rowSnapshot(path, stale)).toMatchObject({
+        status: 'active', content: 'old value 10', importance: 50, classifiedAt: null,
+      })
+      expect(rowSnapshot(path, keep)).toMatchObject({
+        status: 'active', content: 'still true', verifiedAt: null, verificationStatus: 'unverified',
+        importance: 50, classifiedAt: null,
+      })
+      expect(rowSnapshot(path, wrong)).toMatchObject({
+        status: 'active', content: 'plainly wrong', importance: 50, classifiedAt: null,
+      })
+      expect(writer.verifySkipHashes(OWN, [skipEdited]).size).toBe(0)
+      expect(mutationCount(path, 'update')).toBe(0)
+      expect(mutationCount(path, 'archive')).toBe(0)
+      expect(rowSnapshot(path, control)).toMatchObject({
+        status: 'active', verifiedAt: T0, verificationStatus: 'verified',
+        importance: 70, classifiedAt: T0,
+      })
+    } finally {
+      writer.close()
+    }
+  })
+
   it('banks the verdicts a truncated (max-tokens) reply still carried', async () => {
     const path = createDb()
     const banked = seedRow(path, { category: 'ARCHITECTURE', content: 'still true', verificationStatus: 'unverified' })

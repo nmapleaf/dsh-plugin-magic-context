@@ -391,18 +391,18 @@ export function openMemoryLane(
           outcome: 'remote-unprobed',
           created: 0, present: 0, skipped: 0, failed: 0, total: 0,
         })
-        return { created: 0, present: 0, skipped: 0, failed: 0, total: 0, reason: 'remote-unprobed' }
+        return { created: 0, present: 0, skipped: 0, stale: 0, failed: 0, total: 0, reason: 'remote-unprobed' }
       }
       if (!embedding.remoteWritable()) {
         journal.info('vector-lane', 'remote backfill skipped: rebuild is not running', {
           outcome: 'remote-not-started',
           created: 0, present: 0, skipped: 0, failed: 0, total: 0,
         })
-        return { created: 0, present: 0, skipped: 0, failed: 0, total: 0, reason: 'remote-not-started' }
+        return { created: 0, present: 0, skipped: 0, stale: 0, failed: 0, total: 0, reason: 'remote-not-started' }
       }
       const dims = embedding.dimensions()
       if (dims === null) {
-        return { created: 0, present: 0, skipped: 0, failed: 0, total: 0, reason: 'remote-unprobed' }
+        return { created: 0, present: 0, skipped: 0, stale: 0, failed: 0, total: 0, reason: 'remote-unprobed' }
       }
       const outcome = await runVectorBackfill({
         plan: () => {

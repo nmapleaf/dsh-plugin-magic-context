@@ -363,7 +363,9 @@ describe('embedding lane state machine', () => {
     await lane.start()
     const target = lane.targetModelId()!
     addVector(corpus, 1, target)
-    lane.afterBackfill({ created: 1, present: 0, skipped: 0, failed: 0, total: 1 })
+    lane.afterBackfill({ created: 1, present: 0, skipped: 0, stale: 0, failed: 0, total: 1 })
+    lane.afterBackfill({ created: 0, present: 0, skipped: 0, stale: 1, failed: 0, total: 1 })
+    expect(lane.status().progress).toMatchObject({ processed: 2, failures: 0 })
     expect(lane.status().state).toBe('remote-ready')
     expect(lane.remoteWritable()).toBe(true)
 

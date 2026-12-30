@@ -81,7 +81,7 @@ function vector(seed: number, dims = DIMS): Float32Array {
 interface Harness {
   readonly plan: BackfillPlanLike | undefined
   readonly contents: Map<number, string>
-  readonly stored: Array<{ memoryId: number; modelId: string; vector: Float32Array }>
+  readonly stored: Array<{ memoryId: number; modelId: string; vector: Float32Array; expectedHash: string }>
   readonly embedded: string[][]
   readonly journal: Journal
   readonly calls: Call[]
@@ -92,6 +92,7 @@ function harness(overrides: Partial<{
   vectors: readonly Float32Array[]
   embedThrows: boolean
   storeOk: (memoryId: number) => boolean
+  storeStale: (memoryId: number) => boolean
   modelId: string
   parityModelId: string | null
   bootstrapModelId: string
@@ -112,7 +113,10 @@ function harness(overrides: Partial<{
     plan: () => state.plan,
     contents: (ids: readonly number[]) => ids
       .filter(id => state.contents.has(id))
-      .map(id => ({ id, content: state.contents.get(id) as string })),
+      .map((id) => {
+        const content = state.contents.get(id) as string
+        return { id, content, normalizedHash: normalizedMemoryHash(content) }
+      }),
     embed: async (texts: readonly string[]) => {
       state.embedded.push([...texts])
       if (overrides.embedThrows === true) throw new Error('embedder exploded')
@@ -120,8 +124,11 @@ function harness(overrides: Partial<{
       return texts.map((_, index) => vector(index))
     },
     dims: DIMS,
-    store: (input: { memoryId: number; modelId: string; vector: Float32Array }) => {
+    store: (input: { memoryId: number; modelId: string; vector: Float32Array; expectedHash: string }) => {
       state.stored.push({ ...input })
+      if (overrides.storeStale?.(input.memoryId) === true) {
+        return { ok: true as const, created: false, stale: true }
+      }
       const ok = overrides.storeOk === undefined ? true : overrides.storeOk(input.memoryId)
       return ok ? { ok: true as const, created: true } : { ok: false as const }
     },
@@ -250,6 +257,16 @@ describe('runVectorBackfill — the guards', () => {
     expect(state.stored.map(row => row.memoryId)).toEqual([1, 2, 3])
   })
 
+  it('counts a row whose text changed during embedding as stale and passes the read hash', async () => {
+    const { state, deps } = harness({ storeStale: memoryId => memoryId === 2 })
+    const outcome = await runVectorBackfill(deps)
+    expect(outcome.created).toBe(2)
+    expect(outcome.stale).toBe(1)
+    expect(outcome.present).toBe(0)
+    expect(outcome.failed).toBe(0)
+    expect(state.stored.find(row => row.memoryId === 2)?.expectedHash).toBe(normalizedMemoryHash('second'))
+  })
+
   it('writes nothing when the embedder throws', async () => {
     const { state, deps } = harness({ embedThrows: true })
     const outcome = await runVectorBackfill(deps)
@@ -375,14 +392,43 @@ describe('storeEmbedding against a real contract shape', () => {
     expect(embeddingRows(path)).toEqual([])
   })
 
-  it('reads back content for a plan batch', () => {
+  it('reads back content and the stored hash for a plan batch', () => {
     const path = contract()
     const writer = writerFor(path)
     const first = seedMemory(path, 'one')
     const second = seedMemory(path, 'two')
     expect(writer.readContents([first, second, 4242])).toEqual([
-      { id: first, content: 'one' },
-      { id: second, content: 'two' },
+      { id: first, content: 'one', normalizedHash: normalizedMemoryHash('one') },
+      { id: second, content: 'two', normalizedHash: normalizedMemoryHash('two') },
     ])
+  })
+
+  it('discards a vector when the memory text changed after it was read', () => {
+    const path = contract()
+    const writer = writerFor(path)
+    const id = seedMemory(path, 'old text')
+    const read = writer.readContents([id])[0]!
+    expect(writer.updateMemory({ identity: 'git:aaaa', id, content: 'edited text' }).ok).toBe(true)
+
+    const stale = writer.storeEmbedding({
+      memoryId: id,
+      modelId: DOMINANT,
+      vector: vector(1),
+      expectedHash: read.normalizedHash,
+    })
+    expect(stale).toEqual({ ok: true, id, created: false, stale: true })
+    expect(embeddingRows(path)).toEqual([])
+
+    const fresh = writer.readContents([id])[0]!
+    expect(fresh.content).toBe('edited text')
+    expect(fresh.normalizedHash).not.toBe(read.normalizedHash)
+    const stored = writer.storeEmbedding({
+      memoryId: id,
+      modelId: DOMINANT,
+      vector: vector(2),
+      expectedHash: fresh.normalizedHash,
+    })
+    expect(stored).toMatchObject({ ok: true, created: true })
+    expect(embeddingRows(path)).toHaveLength(1)
   })
 })
